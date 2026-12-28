@@ -1,4 +1,4 @@
-// Draws the Coagulate icon: a droplet inside four viewfinder corners. Usage: icon OUT.iconset
+// Draws the Capillary icon: a droplet inside four viewfinder corners. Usage: icon OUT.iconset
 #import <AppKit/AppKit.h>
 static void draw(CGContextRef c, CGFloat s) {
     CGContextScaleCTM(c, s / 1024, s / 1024);

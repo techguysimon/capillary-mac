@@ -55,10 +55,10 @@ pub fn draw_launcher(s: State, mut v: ui.View<Msg>) {
     v.col("launcher", page) { mut v =>
         heading(mut v, "h", "What do you want to capture?")
         if !s.screen_ok {
-            ui.kit.callout(mut v, "perm", .Warn, "Screen access is off", "Turn it on in System Settings. If it is on, restart Coagulate to use it.", .Dark)
+            ui.kit.callout(mut v, "perm", .Warn, "Screen access is off", "Turn it on in System Settings. If it is on, restart Capillary to use it.", .Dark)
             v.row("fix", ui.Box { gap: 8.0, align: .Center }) { mut v =>
                 ui.kit.button(mut v, "ask", "Turn on screen access", ui.kit.ButtonStyle { kind: .Primary }, .Dark, Msg.Run { command: "access.screen" })
-                ui.kit.button(mut v, "again", "Restart Coagulate", ui.kit.ButtonStyle {}, .Dark, Msg.Run { command: "app.restart" })
+                ui.kit.button(mut v, "again", "Restart Capillary", ui.kit.ButtonStyle {}, .Dark, Msg.Run { command: "app.restart" })
             }
         }
         v.row("r1", ui.Box { gap: 10.0 }) { mut v =>
@@ -271,7 +271,7 @@ fn sharing_tab(s: State, mut v: ui.View<Msg>) {
     toggle(mut v, s, "on", "Allow uploads", .UploadOn)
     let ix: u64 = if up.service == "s3" { 2 } else { if up.service == "http" { 1 } else { 0 } }
     ui.kit.segments(mut v, "service", ["This Mac", "Web address", "S3 storage"], ix, 360.0, .Dark, { ix => Msg.SetService { ix } })
-    if ix == 0 { hint(mut v, "local", "Links work on this Mac while Coagulate runs.") }
+    if ix == 0 { hint(mut v, "local", "Links work on this Mac while Capillary runs.") }
     if ix > 0 { entry(mut v, "endpoint", if ix == 1 { "Upload address" } else { "S3 endpoint" }, up.endpoint, .Endpoint) }
     if ix == 2 {
         entry(mut v, "bucket", "Bucket", up.bucket, .Bucket)

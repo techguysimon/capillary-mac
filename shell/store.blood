@@ -1,8 +1,8 @@
 namespace shell
 
-/// `~/Library/Application Support/Coagulate`. Fails when `HOME` is not set.
+/// `~/Library/Application Support/Capillary`. Fails when `HOME` is not set.
 pub fn support_dir() -> str needs { std.sys.Env } fails { NotFound } {
-    std.path.join(std.os.env("HOME")?, "Library/Application Support/Coagulate")
+    std.path.join(std.os.env("HOME")?, "Library/Application Support/Capillary")
 }
 
 /// Changes a `~` at the start of a path to the home folder.

@@ -1,26 +1,53 @@
-# Coagulate
+# Capillary
 
-[![CI](https://github.com/adityadaniel/coagulate/actions/workflows/ci.yml/badge.svg)](https://github.com/adityadaniel/coagulate/actions/workflows/ci.yml)
+Capture for humans. Context for agents.
 
-Coagulate is a screen capture app for macOS, written in the [Blood](https://github.com/QAInsights/blood)
-programming language. It runs in the menu bar. It takes screenshots, records the screen, and has an
-editor for marks and text.
+Capillary is a macOS menu bar app for screenshots and screen recordings, with an editor for marking
+them up. It is written in [Blood](https://github.com/anomalyco/blood), with Objective-C and C where
+it talks to macOS.
 
-![The Coagulate editor with an arrow, a text, a highlight, step numbers and a blur on a sample picture](docs/editor.png)
+Today it is a capture app. The agent half of the tagline is a direction: see the [roadmap](#roadmap).
+
+> **Capillary is a fork of [Coagulate](https://github.com/adityadaniel/coagulate) by Daniel Aditya
+> Istyana ([adityadaniel](https://github.com/adityadaniel)).** The app you see here is Daniel's work
+> under a new name. The original copyright stays in [LICENSE](LICENSE), and fixes made here will be
+> offered upstream.
+
+![The editor with an arrow, text, a highlight, step numbers and a blur on a sample picture](docs/editor.png)
 
 ## Features
 
-- **Capture:** area, window, full screen, one display, freehand shape, delay, and scrolling pages.
-- **Recording:** video with microphone, Mac sound, webcam, pointer and click effects. Trim and GIF export.
-- **Editor:** arrows, lines, shapes, pen, text, blur, pixelate, highlighter, magnifier, step numbers,
-  emoji and crop, with undo. It can find and blur sensitive text.
-- **Sharing:** clipboard, PNG or JPG files, drag and drop, share sheet, pinned pictures, text
-  recognition, and upload with a link.
-- **History and settings:** search old captures, and change shortcuts, file names, folders and formats.
+**Capture**
 
-## Screenshots
+- An area, a window, the full screen, or a freehand shape.
+- The full screen after a countdown (5 seconds by default).
+- A scrolling page, joined into one picture.
+- One chosen display, from the menu, when more than one is connected.
+- Text on the screen, copied to the clipboard.
 
-| Launcher | Recording settings |
+**Record**
+
+- An area or the main display, to MP4, with pause.
+- Optional microphone, Mac sound, webcam picture, pointer highlight, click rings and key shortcuts.
+  By default only the pointer and clicks are shown.
+- From the history, save a trimmed copy or make a GIF.
+
+**Edit**
+
+- Arrow, line, box, rounded box, oval, pen, text, highlighter, loupe, step numbers, emoji and crop.
+- Blur and pixelate. "Hide sensitive info" looks for things like emails, card numbers, keys and
+  passwords, and blurs what it finds.
+- Undo and redo.
+
+**After a capture**
+
+- By default a picture goes to the clipboard, and a small panel offers copy, save, edit, pin, upload
+  and copy text. Saving every capture to a folder is off until you turn it on.
+- Pin a picture above other windows, drag it into another app, or use the share sheet.
+- Save as PNG or JPG, with your own file name pattern.
+- A history window with a basic search.
+
+| Launcher | Recording settings (webcam turned on) |
 |---|---|
 | ![The launcher with nine capture and recording modes](docs/launcher.png) | ![The recording settings with webcam and pointer options](docs/settings.png) |
 
@@ -34,70 +61,94 @@ editor for marks and text.
 
 ## Build and run
 
+There is no download yet, so you build it yourself:
+
 ```sh
-blood pkg fetch          # one time, to download the packages
+blood pkg fetch          # once, to download the packages
 sh packaging/bundle.sh
-open build/Coagulate.app
+open build/Capillary.app
 ```
 
-If Coagulate already runs, quit it from the menu bar first.
+If Capillary is already running, quit it from the menu bar first.
 
-The script signs with the first "Apple Development" certificate that it finds, so macOS keeps the
-permissions between builds. To select a different signature:
+The script signs with the first "Apple Development" certificate it finds, so macOS can keep the
+app's permissions between builds. Without one it signs ad hoc, and macOS asks again after each build.
+To choose:
 
 ```sh
 SIGN_ID="certificate name" sh packaging/bundle.sh
-SIGN_ID=- sh packaging/bundle.sh   # ad hoc: macOS asks for permission again after each build
+SIGN_ID=- sh packaging/bundle.sh   # ad hoc
 ```
+
+The bundle id, `com.techguysimon.capillary`, is a placeholder and may change. If it does, macOS will
+ask for permissions again.
 
 ## Permissions
 
-| Permission | Used for |
+| Permission | Needed for |
 |---|---|
-| Screen Recording | All captures and recordings. Restart the app after you turn it on. |
-| Accessibility | Automatic scrolling in a scrolling capture. You can also scroll by hand. |
-| Microphone, Camera | Recordings, only when you turn them on in Settings |
+| Screen Recording | Every capture and recording. Restart the app after you turn it on. |
+| Accessibility | Automatic scrolling in a scrolling capture (you can scroll by hand without it), and showing key shortcuts in a recording. |
+| Microphone, Camera | Recordings, only if you turn them on in Settings. |
 
-## Default shortcuts
+## Shortcuts
 
-All shortcuts use Control + Shift. You can change them in Settings.
+These are the defaults. All of them use Control + Shift, and you can change or clear them in Settings.
 
 | Key | Action | Key | Action |
 |---|---|---|---|
 | 1 | Full screen | 6 | Scrolling page |
 | 2 | Area | 7 | Copy text from the screen |
-| 3 | Window | 8 | Start or stop a recording |
+| 3 | Window | 8 | Record an area, or stop recording |
 | 4 | Freehand shape | 9 | History |
-| 5 | After a delay | 0 | Launcher |
+| 5 | Full screen after a delay | 0 | Launcher |
 
 ## Uploads
 
-Uploads are off until you turn them on in Settings, Sharing. A capture can go to:
+Uploads are off until you turn them on in Settings, Sharing. Then nothing is sent until you press
+Upload on a capture. It can go to:
 
-- **This Mac:** a local server. The links work only on this Mac, while the app runs.
-- **Web address:** your own server that accepts a file form.
-- **S3 storage:** a bucket with an S3 interface.
+- **This Mac:** a local server. Links open only on this Mac, and only while the app runs with this
+  option selected and uploads on.
+- **Web address:** your own server. It gets a form POST with the file in a field named `file`, and must
+  answer with JSON that has a `url`. A saved secret is sent as a bearer token.
+- **S3 storage:** a bucket with an S3 interface. If you set a public address, put `{key}` where the
+  file's path in the bucket goes. It includes the folder, if you set one.
 
-Secrets go to the macOS Keychain, not to the settings file.
+Web and S3 addresses must use https, unless they are on this Mac. The secret is kept in the macOS
+Keychain, not in the settings file.
 
-## Your files
+## Files
 
-- Captures, history and settings: `~/Library/Application Support/Coagulate`
-- Saved pictures: `~/Pictures/Coagulate`, or the folder that you select
+| Location | What is there |
+|---|---|
+| `~/Library/Application Support/Capillary` | Settings, history, and the original of each capture |
+| `~/Library/Application Support/Capillary/shared` | Copies uploaded to "This Mac" |
+| `~/Pictures/Capillary` | Pictures and recordings you save, unless you choose another folder |
+
+Three things to know:
+
+- The history keeps the newest 200 captures by default. When one drops off, its original in
+  Application Support is deleted. Saved copies are not touched. You can change the number in Settings.
+- Blurring a picture does not change the original in Application Support.
+- The app has no button to delete the copies in `shared`. Delete them in Finder.
+
+**Coming from Coagulate?** Capillary does not read an existing Coagulate folder, settings, history or
+Keychain item. It uses its own and starts empty. Your Coagulate files stay where they are.
 
 ## Development
 
 ```sh
-blood check       # find errors
-blood lint        # style advice
-blood test        # all tests
-blood test app    # one package
+sh checks/all.sh         # the pollution check, then blood check, lint and test
+sh checks/pollution.sh   # only the check for new .md files, and new code comments without a URL
+blood test app           # the tests of one package
 ```
 
 Run `blood pkg lock` after you change a `package.blood` file.
 
-Some tests need screen access and show windows, so they do nothing until you turn them on:
-`COAGULATE_LIVE=1` for recording and `COAGULATE_LIVE_OVERLAY=1` for the selection overlay.
+Some tests open small windows. The live capture tests need Screen Recording permission, and pass
+without checking anything when it is off. Two more need to be turned on: `CAPILLARY_LIVE=1` for
+recording and `CAPILLARY_LIVE_OVERLAY=1` for the selection overlay.
 
 | Folder | Job |
 |---|---|
@@ -108,18 +159,33 @@ Some tests need screen access and show windows, so they do nothing until you tur
 | `share`, `shell` | Sharing and text recognition; menu bar, shortcuts, settings and history |
 | `native` | Events and permissions from macOS |
 | `packaging` | Icon, `Info.plist` and the build script |
+| `checks` | The scripts above |
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the package rules, events and commands.
 
 ## Known limits
 
-- Not tested yet: a real camera and microphone, a second display, automatic scrolling in other apps,
-  and uploads to a real web server or S3 service.
-- If accurate text recognition takes more than 8 seconds, a faster and less exact method is used.
-  Always check the result of "hide sensitive".
-- The windows stop for a short time while a very long scrolling capture is joined.
-- The upload secret is visible while you type it, because Blood's `ui` has no password field.
-- A rotated video from another app is not turned in a GIF.
+- Not tested yet: more than one display, a real camera or microphone, automatic scrolling in other
+  apps, and uploads to a real web server or S3 service.
+- "Hide sensitive info" can miss things. It depends on text recognition, so check the picture before
+  you share it.
+- If accurate text recognition takes more than 8 seconds, the app switches to a faster, less exact
+  method. A tall picture is read in parts, and the limit is for each part.
+- A scrolling capture stops at 120 frames. The windows freeze while a very long one is joined.
+- "Record screen" always records the main display.
+- The upload secret is visible while you type it, because Blood's `ui` package has no password field.
+
+## Roadmap
+
+These are planned. None of them is built.
+
+- **Verified redaction with a proof step.** Today's blur has no check that the text is really gone.
+- **Structured capture packets.**
+- **Capture recipes.**
+- **Searchable local archive.** The history already has a basic search by name, app, type, date, link,
+  and any text you have copied out of a picture. It covers only the captures still in the history, and
+  it is not the archive planned here.
+- **Notarized distribution, with auto-update and Homebrew.**
 
 ## License
 

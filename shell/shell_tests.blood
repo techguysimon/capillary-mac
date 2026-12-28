@@ -183,7 +183,7 @@ test "settings on a real disk are private and leave no temporary file" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("bs-shell")?
         defer t.close_quiet()
-        let dir = t.join("a b/Coagulate")?
+        let dir = t.join("a b/Capillary")?
         Settings.defaults().save(dir)?
         Settings.defaults().save(dir)?
         let list = std.sys.Fs.list(dir)?
@@ -197,8 +197,8 @@ test "settings on a real disk are private and leave no temporary file" {
 test "home folder" {
     provide { std.sys.Env.Test } {
         std.sys.Env.Test.set("HOME", "/Users/me")
-        assert support_dir()? == "/Users/me/Library/Application Support/Coagulate"
-        assert Settings.defaults().save_dir()? == "/Users/me/Pictures/Coagulate"
+        assert support_dir()? == "/Users/me/Library/Application Support/Capillary"
+        assert Settings.defaults().save_dir()? == "/Users/me/Pictures/Capillary"
         assert expand_home("/tmp/~x")? == "/tmp/~x"
     }
 }
