@@ -1,14 +1,14 @@
 #!/bin/sh
-# Builds build/Coagulate.app. It signs with SIGN_ID, or else with the first "Apple Development"
+# Builds build/Capillary.app. It signs with SIGN_ID, or else with the first "Apple Development"
 # certificate of this Mac, so that macOS keeps the permissions between builds. Without a certificate,
 # or with SIGN_ID=-, the signature is ad hoc, and macOS asks for permission again after each build.
 set -eu
 cd "$(dirname "$0")/.."
-app=build/Coagulate.app
+app=build/Capillary.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" build/tmp
 clang -fobjc-arc packaging/icon.m -framework AppKit -o build/tmp/icon &
 icon=$!
-blood build app.main -o "$app/Contents/MacOS/coagulate"
+blood build app.main -o "$app/Contents/MacOS/capillary"
 wait "$icon"
 build/tmp/icon build/tmp/AppIcon.iconset
 iconutil -c icns build/tmp/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Coagulate</string>
-  <key>CFBundleDisplayName</key><string>Coagulate</string>
-  <key>CFBundleIdentifier</key><string>com.adityadaniel.coagulate</string>
-  <key>CFBundleExecutable</key><string>coagulate</string>
+  <key>CFBundleName</key><string>Capillary</string>
+  <key>CFBundleDisplayName</key><string>Capillary</string>
+  <key>CFBundleIdentifier</key><string>com.techguysimon.capillary</string>
+  <key>CFBundleExecutable</key><string>capillary</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
@@ -12,7 +12,7 @@
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>Coagulate adds your voice to a recording when you turn the microphone on.</string>
-  <key>NSCameraUsageDescription</key><string>Coagulate shows your camera in a recording when you turn the webcam on.</string>
-  <key>NSScreenCaptureUsageDescription</key><string>Coagulate takes the screenshots and recordings that you start.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Capillary adds your voice to a recording when you turn the microphone on.</string>
+  <key>NSCameraUsageDescription</key><string>Capillary shows your camera in a recording when you turn the webcam on.</string>
+  <key>NSScreenCaptureUsageDescription</key><string>Capillary takes the screenshots and recordings that you start.</string>
 </dict></plist>

@@ -158,10 +158,10 @@ test "errors come as events or failures" {
     }
 }
 
-// Covers the screen for less than one second, so it runs only with COAGULATE_LIVE_OVERLAY=1.
+// Covers the screen for less than one second, so it runs only with CAPILLARY_LIVE_OVERLAY=1.
 test "live overlay opens on each display and closes" {
     provide { Kit, Screen, native.System, native.Events, std.sys.Host } {
-        if !can_run() || std.sys.Env.var("COAGULATE_LIVE_OVERLAY").is_none() { return }
+        if !can_run() || std.sys.Env.var("CAPILLARY_LIVE_OVERLAY").is_none() { return }
         pick_area("test")?
         let left: i32 = 1500
         while left > 0 && Kit.overlay_count() == 0 { let _ = Kit.pump(20); left -= 20 }

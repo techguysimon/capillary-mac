@@ -28,7 +28,7 @@ static NSLock *g_camLock;
 + (BSRecordCamera *)shared {
     static BSRecordCamera *c;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ c = [self new]; g_camLock = [NSLock new]; c->_q = dispatch_queue_create("coagulate.camera", 0); });
+    dispatch_once(&once, ^{ c = [self new]; g_camLock = [NSLock new]; c->_q = dispatch_queue_create("capillary.camera", 0); });
     return c;
 }
 - (NSString *)start:(NSString *)device {

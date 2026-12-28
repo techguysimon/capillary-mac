@@ -158,7 +158,7 @@ fn quick_action(q: share.QuickAction, mut s: State, mut c: Core) needs { Mac, Sh
 
 /// A new path in the temporary folder. macOS deletes old files there.
 fn export_path() -> str needs { std.sys.Fs, std.sys.Clock, std.sys.Env } fails { NotFound, std.sys.IoError } {
-    let dir = std.path.join(std.os.env("TMPDIR")?, "Coagulate")
+    let dir = std.path.join(std.os.env("TMPDIR")?, "Capillary")
     std.sys.Fs.make_dir_all(dir)?
     shell.unique_path(dir, shell.file_name("Edited {date} {time}", shell.NameParts { when: shell.now()? }), "png")?
 }

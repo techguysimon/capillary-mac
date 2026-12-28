@@ -55,13 +55,13 @@ jobs:
       - name: Build the app
         run: |
           SIGN_ID=- sh packaging/bundle.sh
-          codesign --verify --strict build/Coagulate.app
-          plutil -lint build/Coagulate.app/Contents/Info.plist
-          ditto -c -k --keepParent build/Coagulate.app build/Coagulate.zip
+          codesign --verify --strict build/Capillary.app
+          plutil -lint build/Capillary.app/Contents/Info.plist
+          ditto -c -k --keepParent build/Capillary.app build/Capillary.zip
 
       # For tests only: this build is not notarized.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Coagulate-unsigned
-          path: build/Coagulate.zip
+          name: Capillary-unsigned
+          path: build/Capillary.zip
           retention-days: 7

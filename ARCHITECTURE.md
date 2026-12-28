@@ -1,6 +1,6 @@
-# Coagulate architecture and package contract
+# Capillary architecture and package contract
 
-Coagulate is a macOS capture, annotation and recording app in Blood. It has the features in
+Capillary is a macOS capture, annotation and recording app in Blood. It has the features in
 `README.md`. Its name, icon, colours, layout and text are original: do not copy the art, text or
 screen design of another product.
 
@@ -92,7 +92,7 @@ Dependencies: `annotate` has none. `raster` uses `annotate`. `capture`, `record`
 - `Win.Anchor` is a hidden window. Do not remove it: without an open window, the runner polls all
   the time.
 - The app deletes only its own files: frames after a successful join, pictures in `Core.scratch`,
-  and history files that the user deletes. Editor exports go to `$TMPDIR/Coagulate`.
+  and history files that the user deletes. Editor exports go to `$TMPDIR/Capillary`.
 
 ## Minimum public API
 

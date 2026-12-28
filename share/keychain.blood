@@ -1,7 +1,7 @@
 namespace share
 
 /// The keychain service name for the upload tokens of this app.
-pub fn secret_service() -> str { "Coagulate upload" }
+pub fn secret_service() -> str { "Capillary upload" }
 
 /// Saves a secret in the login keychain, or replaces it.
 pub fn secret_store(service: str, account: str, value: std.Redacted<str>) needs { Native } fails { ShareError } {

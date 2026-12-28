@@ -69,7 +69,7 @@ NSArray<BSWindowInfo *> *bs_capture_window_list(BOOL skip_own) {
 }
 
 static NSError *make_error(NSString *text) {
-    return [NSError errorWithDomain:@"coagulate.capture" code:1 userInfo:@{NSLocalizedDescriptionKey: text}];
+    return [NSError errorWithDomain:@"capillary.capture" code:1 userInfo:@{NSLocalizedDescriptionKey: text}];
 }
 static dispatch_time_t limit(void) { return dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC); }
 

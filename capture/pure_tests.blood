@@ -34,7 +34,7 @@ test "picked, frames and failure payloads" {
 }
 
 test "window and display lines" {
-    let w = parse_windows("12\t0\t1\t2\t300\t200\t0\tEditor\tNotes\nbad line\n13\t25\t0\t0\t5\t5\t1\tCoagulate\t\n")
+    let w = parse_windows("12\t0\t1\t2\t300\t200\t0\tEditor\tNotes\nbad line\n13\t25\t0\t0\t5\t5\t1\tCapillary\t\n")
     assert w.len() == 2
     assert w[0].app == "Editor"
     assert w[0].title == "Notes"

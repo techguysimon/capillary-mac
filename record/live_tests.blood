@@ -1,7 +1,7 @@
 namespace record
 
 // Records a small window that this test opens, for about two seconds each time. It runs only with
-// COAGULATE_LIVE=1, because it shows a window and needs the screen recording permission.
+// CAPILLARY_LIVE=1, because it shows a window and needs the screen recording permission.
 
 priv fn wait_for(kind: str, ms: u64) -> Option<str> needs { Rig, native.Events } {
     for _i in 0..ms / 20 {
@@ -16,7 +16,7 @@ priv fn wait_for(kind: str, ms: u64) -> Option<str> needs { Rig, native.Events }
 
 test "live: the test window is recorded without the controls" {
     provide { std.sys.Host, Rig, Recorder, native.Events } {
-        if std.sys.Env.var("COAGULATE_LIVE") is .None { return }
+        if std.sys.Env.var("CAPILLARY_LIVE") is .None { return }
         assert access(.Screen) == .Granted
         let dir = std.r#test.TempDir.with_prefix("bs-live")?
         defer std.r#test.TempDir.close(move dir)?

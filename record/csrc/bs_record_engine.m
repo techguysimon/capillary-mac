@@ -59,7 +59,7 @@ static const double AUDIO_WAIT = 0.4; // seconds that late audio has to arrive
 - (instancetype)initWithOpts:(BSRecordOpts)o path:(NSString *)path width:(int)w height:(int)h live:(BOOL)live {
     if (!(self = [super init])) return nil;
     _opts = o; _path = [path copy]; _width = w; _height = h; _live = live;
-    _queue = dispatch_queue_create("coagulate.record", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
+    _queue = dispatch_queue_create("capillary.record", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
     _pauses = [NSMutableData data];
     _last = -1;
     _next[0] = _next[1] = -1;

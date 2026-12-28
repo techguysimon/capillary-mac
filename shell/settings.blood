@@ -46,8 +46,8 @@ pub fn ImageFormat.ext(f: ImageFormat) -> str { match f { .Png => "png", .Jpg =>
     pub version: u64 = 1
     pub hotkeys: Vec<Binding> = default_bindings()
     /// `~` is the home folder. Use `save_dir` to get the full path.
-    pub save_folder: str = "~/Pictures/Coagulate"
-    pub naming: str = "Coagulate {date} {time}"
+    pub save_folder: str = "~/Pictures/Capillary"
+    pub naming: str = "Capillary {date} {time}"
     /// The next value of `{n}`.
     pub next_number: u64 = 1
     pub format: ImageFormat = .Png

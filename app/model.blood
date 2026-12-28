@@ -1,7 +1,7 @@
 namespace app
 
 /// The product name shown in windows, menus and file names.
-pub fn product_name() -> str { "Coagulate" }
+pub fn product_name() -> str { "Capillary" }
 
 /// `Anchor` is a hidden window. It stays open so that the runner can wait for native events
 /// without a visible window; without it, the runner polls all the time.
