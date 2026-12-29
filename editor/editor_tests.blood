@@ -331,6 +331,58 @@ test "sensitive areas become blurs in one undo step" {
     assert g.s.note.is_some()
 }
 
+priv fn checked(g: Rig, readable: [annotate.Rect]) -> Checked {
+    Checked { revision: g.s.doc.revision, hidden: 2, readable: [r for r in readable], quick: false, said: "Copied", left: true }
+}
+priv fn Rig.note_is(g: Rig, text: str, tone: Tone) -> bool { if g.s.note is .Some(n) { n.text == text && n.tone == tone } else { false } }
+
+test "the result of a check is honest" {
+    let g = blank_rig()
+    let a = annotate.Rect { x: 40.0, y: 40.0, w: 80.0, h: 20.0 }
+    apply_sensitive(mut g.s, [])
+    assert g.note_is("Nothing sensitive was found. Look at the picture yourself before you share it.", .Plain)
+    apply_sensitive(mut g.s, [a, annotate.Rect { x: 40.0, y: 90.0, w: 80.0, h: 20.0 }])
+    show_check(mut g.s, checked(g, []))
+    assert g.note_is("Copied. Checked: 2 items hidden, none readable", .Good) && g.s.is_checked()
+    show_check(mut g.s, Checked { quick: true, said: "", ..checked(g, []) })
+    if g.s.note is .Some(n) { assert n.tone == .Plain && n.text.contains("Quick check only") }
+    let old = checked(g, [a])
+    let _ = g.s.doc.add_covers([annotate.Rect { x: 200.0, y: 200.0, w: 20.0, h: 20.0 }], true)
+    assert !g.s.is_checked()
+    show_check(mut g.s, Checked { left: false, revision: old.revision, ..checked(g, old.readable) })
+    if g.s.note is .Some(n) { assert n.tone == .Plain && n.text.contains("changed during the check") }
+    assert g.s.unsafe_spots().is_empty()
+    show_check(mut g.s, old)
+    assert g.note_is("Copied. 1 item may still be readable", .Bad)
+    check_failed(mut g.s)
+    if g.s.note is .Some(n) { assert n.tone == .Bad && n.text.contains("did not work") }
+}
+
+test "one click covers a readable spot and asks for a new check" {
+    let g = blank_rig()
+    let a = annotate.Rect { x: 40.0, y: 40.0, w: 80.0, h: 20.0 }
+    apply_sensitive(mut g.s, [a])
+    show_check(mut g.s, checked(g, [a]))
+    g.input(.Move { x: 400.0, y: 400.0 })
+    assert g.s.unsafe_spots() == [a]
+    g.click(ui.key("editor").child("mid").child("stage").child("exposed").child("pill").child("show"))
+    assert g.s.unsafe_spots().is_empty() && take_requests(mut g.s) == [Request.Check]
+    let l = g.s.doc.layers()[g.count() - 1]
+    assert l.shape.tool() is .Rect && l.style.fill && l.style.color == 0 && l.bounds().contains(a.center())
+    provide { raster.Native } { assert export_image(g.s)?.rgba[(50 * 400 + 80) * 4] == 0 }
+    g.letter('z', cmd())
+    assert g.s.unsafe_spots() == [a]
+}
+
+test "the solid box switch hides with a filled box, below the other marks" {
+    let g = blank_rig()
+    g.s.solid = true
+    assert apply_sensitive(mut g.s, [annotate.Rect { x: 10.0, y: 10.0, w: 80.0, h: 20.0 }]) == 1
+    assert g.s.doc.layers()[0].style.fill && g.s.doc.covers().len() == 1
+    g.s.doc.set_all_hidden(true)
+    assert g.s.is_exposed()
+}
+
 test "the highlighter snaps to a control in the picture" {
     let img = raster.Image.filled(400, 300, 0xFFFFFF, 255)
     // A grey button at (100, 100), 120 by 40.

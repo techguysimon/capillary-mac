@@ -1,0 +1,79 @@
+namespace app
+
+pub struct PictureCheck {
+    pub path: str, pub source: str, pub editor: u64, pub revision: u64
+    pub covers: Vec<share.Rect>, pub labels: Vec<share.Rect>, pub view: share.Rect
+    pub said: str, pub left: bool, pub read: Option<share.OcrResult>
+}
+
+fn shared_rect(r: annotate.Rect) -> share.Rect { share.Rect { x: r.x, y: r.y, w: r.w, h: r.h } }
+fn image_rect(r: share.Rect) -> annotate.Rect { annotate.Rect { x: r.x, y: r.y, w: r.w, h: r.h } }
+
+fn start_check(ix: u64, path: str, said: str, left: bool, mut s: State, mut c: Core) needs { Sharing } {
+    let doc = s.editors[ix].state.document()
+    let covers = [shared_rect(r) for r in doc.covers()]
+    if covers.is_empty() { return }
+    let labels = [shared_rect(r) for r in doc.labels()]
+    let view = shared_rect(doc.export_rect())
+    let revision = doc.revision
+    if s.editors[ix].state.is_checked() { editor.repeat_warning(mut s.editors[ix].state, said); return }
+    let id = s.editors[ix].id
+    let same = c.checks.find_index { q => q.editor == id && q.revision == revision }
+    if same is .Some(at) {
+        c.checks[at].left = c.checks[at].left || left
+        if !said.is_empty() { c.checks[at].said = said.clone() }
+        return
+    }
+    let source = s.editors[ix].state.path.clone()
+    let read = s.editors[ix].read.clone()
+    if read.is_none() && (try share.ocr_detail(source)) is .Err(_) { editor.check_failed(mut s.editors[ix].state); return }
+    if (try share.ocr_detail(path)) is .Err(_) { editor.check_failed(mut s.editors[ix].state); return }
+    c.checks.push(PictureCheck { path: path.clone(), source, editor: id, revision, covers, labels, view, said: said.clone(), left, read })
+}
+
+fn check_now(ix: u64, mut s: State, mut c: Core) needs { Sharing, raster.Native, std.sys.Fs, std.sys.Clock, std.sys.Env } {
+    let .Some(path) = export_editor(ix, mut s, mut c) else { return }
+    c.scratch.push(path.clone())
+    editor.set_busy(mut s.editors[ix].state, "Checking the finished picture…")
+    start_check(ix, path, "", false, mut s, mut c)
+}
+
+fn source_read(found: share.OcrResult, mut s: State, mut c: Core) needs { Sharing, raster.Native, std.sys.Fs, std.sys.Clock, std.sys.Env } {
+    for q in mut c.checks { if q.source == found.path { q.read = .Some(found.clone()) } }
+    let rects = [image_rect(h.rect) for h in share.find_sensitive(found.boxes)]
+    for ix in 0..s.editors.len() {
+        if s.editors[ix].state.path != found.path { continue }
+        s.editors[ix].read = .Some(found.clone())
+        if !s.editors[ix].hiding { continue }
+        s.editors[ix].hiding = false
+        if editor.apply_sensitive(mut s.editors[ix].state, rects) > 0 { check_now(ix, mut s, mut c) }
+    }
+}
+
+fn take_check(path: str, mut c: Core) -> Option<PictureCheck> {
+    let .Some(at) = c.checks.find_index { q => q.path == path } else { return .None }
+    try c.checks.remove(at)
+}
+
+fn result_of(q: PictureCheck, found: Option<share.OcrResult>) -> Option<editor.Checked> {
+    let .Some(shown) = found else { return .None }
+    let .Some(read) = q.read else { return .None }
+    let p = share.prove(read.boxes, shown.boxes, q.covers, q.labels, q.view)
+    .Some(editor.Checked {
+        revision: q.revision, hidden: p.hidden, readable: [image_rect(r) for r in p.readable]
+        quick: read.quick || shown.quick, said: q.said.clone(), left: q.left
+    })
+}
+
+fn finish_check(q: PictureCheck, found: Option<share.OcrResult>, mut s: State, mut c: Core) needs { shell.Mac, std.sys.Fs } {
+    drop_scratch(q.path, mut c)
+    let done = result_of(q, found)
+    let at = s.editors.find_index { w => w.id == q.editor }
+    if at is .Some(ix) {
+        if move done is .Some(d) { editor.show_check(mut s.editors[ix].state, move d) } else { editor.check_failed(mut s.editors[ix].state) }
+        return
+    }
+    if !q.left { return }
+    if done is .Some(d) { if d.readable.len() > 0 { say(mut s, "The last edited picture: ${editor.readable_text(d.readable.len())}.") } }
+    else { say(mut s, "The last edited picture was not checked. Look at it yourself.") }
+}

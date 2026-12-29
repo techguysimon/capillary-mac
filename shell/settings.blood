@@ -60,6 +60,7 @@ pub fn ImageFormat.ext(f: ImageFormat) -> str { match f { .Png => "png", .Jpg =>
     pub show_quick_panel: bool = true
     /// Pinned pictures fade while the pointer is away.
     pub pin_fade: bool = false
+    pub solid_cover: bool = false
     pub include_cursor: bool = false
     pub window_shadow: bool = true
     pub timer_seconds: u64 = 5
@@ -127,7 +128,7 @@ pub fn Settings.from_json(text: str) -> Settings fails { std.json.Bad } {
     let c = std.json.Cursor.new(text)
     let d = Settings.defaults()
     let known = ["version", "hotkeys", "save_folder", "naming", "next_number", "format", "jpeg_quality", "sounds",
-        "sound_name", "copy_after_capture", "save_after_capture", "show_quick_panel", "pin_fade", "include_cursor", "window_shadow",
+        "sound_name", "copy_after_capture", "save_after_capture", "show_quick_panel", "pin_fade", "solid_cover", "include_cursor", "window_shadow",
         "timer_seconds", "history_limit", "show_dock_icon", "launch_at_login", "record", "gif", "upload", "extra"]
     let extra = extra_of(c, known)?
     let empty = std.json.Cursor.new("{}")
@@ -148,6 +149,7 @@ pub fn Settings.from_json(text: str) -> Settings fails { std.json.Bad } {
         save_after_capture: pick(c, "save_after_capture", d.save_after_capture)
         show_quick_panel: pick(c, "show_quick_panel", d.show_quick_panel)
         pin_fade: pick(c, "pin_fade", d.pin_fade)
+        solid_cover: pick(c, "solid_cover", d.solid_cover)
         include_cursor: pick(c, "include_cursor", d.include_cursor)
         window_shadow: pick(c, "window_shadow", d.window_shadow)
         timer_seconds: pick(c, "timer_seconds", d.timer_seconds)

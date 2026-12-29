@@ -20,6 +20,7 @@ pub enum Request {
     Ocr { source: str }
     /// Find sensitive text in `source`, then call `apply_sensitive`.
     HideSensitive { source: str }
+    Check
     Close
 }
 
@@ -30,7 +31,7 @@ pub enum Ask { Copy, Save, SaveAs, Share, Pin, Upload, Ocr, HideSensitive, Close
 pub enum Order { Front, Forward, Backward, Back }
 
 @derive(Copy, Eq, Show)
-pub enum Tone { Good, Bad }
+pub enum Tone { Good, Plain, Bad }
 
 priv struct Note { id: u64, text: str, tone: Tone }
 
@@ -75,6 +76,8 @@ pub struct State {
     priv note_count: u64 = 0
     priv note_timed: u64 = 0
     pub busy: str = ""
+    pub solid: bool = false
+    priv check: Option<Check> = .None
     priv space: bool = false
     priv grab: Option<Spot> = .None
     priv hover: Option<annotate.Point> = .None
@@ -132,6 +135,7 @@ pub fn State.document(s: State) -> view annotate.Document { s.doc }
 pub fn set_document(mut s: State, move doc: annotate.Document) {
     s.typing = .None
     s.doc = move doc
+    s.check = .None
     s.texture.stale = true
     s.saved_revision = s.doc.revision
     s.sync_hex()
@@ -153,14 +157,64 @@ pub fn notify(mut s: State, text: str, tone: Tone) {
 /// Shows that slow work runs. An empty text removes the message.
 pub fn set_busy(mut s: State, text: str) { s.busy = text.clone() }
 
-/// Blurs each rectangle (image pixels) as one undo step. It also ends the busy message.
-pub fn apply_sensitive(mut s: State, rects: [annotate.Rect]) {
+pub fn apply_sensitive(mut s: State, rects: [annotate.Rect]) -> u64 {
     s.busy = ""
-    let n = s.doc.add_blurs(rects)
+    let n = if s.solid { s.doc.add_covers(rects, false) } else { s.doc.add_blurs(rects) }
     s.follow_typing()
-    if n == 0 { notify(mut s, "No sensitive text found", .Good) }
-    else if n == 1 { notify(mut s, "1 area is now blurred", .Good) }
-    else { notify(mut s, "${n} areas are now blurred", .Good) }
+    if n == 0 { notify(mut s, "Nothing sensitive was found. Look at the picture yourself before you share it.", .Plain) }
+    n
+}
+
+pub struct Checked { pub revision: u64, pub hidden: u64, pub readable: Vec<annotate.Rect>, pub quick: bool, pub said: str, pub left: bool }
+
+priv struct Check { revision: u64, hidden: u64, seen: Vec<annotate.Rect>, readable: Vec<annotate.Rect> }
+
+fn items(n: u64) -> str { if n == 1 { "1 item" } else { "${n} items" } }
+
+pub fn readable_text(n: u64) -> str { "${items(n)} may still be readable" }
+
+pub fn show_check(mut s: State, move c: Checked) {
+    s.busy = ""
+    let n = c.readable.len()
+    let done = if c.said.is_empty() { "" } else { "${c.said}. " }
+    if c.revision == s.doc.revision {
+        s.check = .Some(Check { revision: c.revision, hidden: c.hidden, seen: s.doc.covers(), readable: c.readable.clone() })
+    } else if !c.left {
+        notify(mut s, "The picture changed during the check. It is checked again when you copy, save or share it.", .Plain)
+        return
+    }
+    if n > 0 { notify(mut s, "$done${readable_text(n)}", .Bad) }
+    else if c.quick { notify(mut s, "${done}Quick check only: ${items(c.hidden)} hidden, none found readable. Look at the picture yourself.", .Plain) }
+    else { notify(mut s, "${done}Checked: ${items(c.hidden)} hidden, none readable", .Good) }
+}
+
+pub fn check_failed(mut s: State) {
+    s.busy = ""
+    notify(mut s, "The check did not work. Look at the picture yourself before you share it.", .Bad)
+}
+
+pub fn State.is_checked(s: State) -> bool { if s.check is .Some(c) { c.revision == s.doc.revision } else { false } }
+
+pub fn repeat_warning(mut s: State, said: str) {
+    s.busy = ""
+    let n = s.unsafe_spots().len()
+    if n > 0 { notify(mut s, if said.is_empty() { readable_text(n) } else { "$said. ${readable_text(n)}" }, .Bad) }
+}
+
+pub fn State.unsafe_spots(s: State) -> Vec<annotate.Rect> {
+    let .Some(c) = s.check else { return [] }
+    let fresh = [r for r in s.doc.covers() if !c.seen.any { q => q == r }]
+    let view = s.doc.export_rect()
+    [r for r in c.readable if r.intersect(view).is_some() && !fresh.any { q => q.contains(r.center()) }]
+}
+
+fn cover_spots(mut s: State) {
+    let rects: Vec<annotate.Rect> = []
+    for r in s.unsafe_spots() {
+        let pad = std.f64.max(r.h * 0.2, 3.0)
+        rects.push(annotate.Rect { x: r.x - pad, y: r.y - pad, w: r.w + pad * 2.0, h: r.h + pad * 2.0 })
+    }
+    if s.doc.add_covers(rects, true) > 0 { s.requests.push(.Check) }
 }
 
 /// The exact picture to copy, save or share: annotations painted, then cropped.
@@ -184,11 +238,8 @@ fn State.can_redo(s: State) -> bool { s.doc.can_redo() }
 fn State.has_crop(s: State) -> bool { s.doc.crop().is_some() }
 fn State.selected_count(s: State) -> u64 { s.doc.selection().len() }
 
-/// True when hidden annotations include a blur or a pixelate mark: the export then shows what it covered.
 pub fn State.is_exposed(s: State) -> bool {
-    if !s.doc.all_hidden() { return false }
-    for l in s.doc.layers() { if l.shape.tool() is .Blur | .Pixelate { return true } }
-    false
+    s.doc.all_hidden() && !s.doc.covers().is_empty()
 }
 
 /// The part of the image that the canvas shows: all of it while the user crops.

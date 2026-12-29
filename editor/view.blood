@@ -140,7 +140,10 @@ priv fn panel(s: State, mut v: ui.View<Msg>) {
         if picked > 0 { arrange(mut v) }
         let mixed = picked > 1
         if t is .Crop && picked == 0 { crop_panel(s, mut v) }
-        if (t is .Blur | .Pixelate) && picked == 0 { push_button(mut v, "hide", "eye.trianglebadge.exclamationmark", "Hide sensitive info", .Quiet, .Fill, .Ask(.HideSensitive)) }
+        if (t is .Blur | .Pixelate) && picked == 0 {
+            push_button(mut v, "hide", "eye.trianglebadge.exclamationmark", "Hide sensitive info", .Quiet, .Fill, .Ask(.HideSensitive))
+            switch_row(mut v, "solid", "Use a solid box", s.solid, .Solid(!s.solid))
+        }
         if t is .Emoji && picked < 2 { emoji_grid(s, mut v) }
         if mixed || has_color(t) { colors(s, mut v, look.color) }
         if mixed || has_width(t) {

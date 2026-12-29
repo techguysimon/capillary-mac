@@ -425,6 +425,7 @@ int bs_share_recognize(const uint8_t *p, size_t n, int kind) {
                     return;
                 }
                 NSMutableString *s = [NSMutableString string];
+                if (kind == 2 && bs_share_ocr_was_fast()) [s appendString:@"\tquick"];
                 for (NSArray<BSShareLine *> *row in reading_order(lines, 0)) {
                     if (kind == 0) {
                         if (s.length) [s appendString:@"\n"];

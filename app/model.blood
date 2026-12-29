@@ -76,6 +76,8 @@ pub struct EditorWindow {
     pub id: u64, pub entry: str, pub state: editor.State
     /// The user saw the message about unsaved work, so the next close is final.
     pub warned: bool = false
+    pub hiding: bool = false
+    pub read: Option<share.OcrResult> = .None
 }
 
 /// A thumbnail that is on the GPU.

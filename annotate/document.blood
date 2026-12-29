@@ -573,7 +573,11 @@ priv fn snap_drawn(d: Document, drawn: Rect) -> Option<Rect> {
 ///
 /// The blurs go below all other layers: a magnifier can then not show the hidden text, and other
 /// annotations stay sharp. Parts outside the image are cut off. The blur is strong enough for the height.
-pub fn Document.add_blurs(mut d: Document, rects: [Rect]) -> u64 {
+pub fn Document.add_blurs(mut d: Document, rects: [Rect]) -> u64 { add_hiding(mut d, rects, false, false) }
+
+pub fn Document.add_covers(mut d: Document, rects: [Rect], on_top: bool) -> u64 { add_hiding(mut d, rects, true, on_top) }
+
+priv fn add_hiding(mut d: Document, rects: [Rect], solid: bool, on_top: bool) -> u64 {
     settle(mut d)
     let before = d.now.clone()
     let added: Vec<Layer> = []
@@ -581,17 +585,33 @@ pub fn Document.add_blurs(mut d: Document, rects: [Rect]) -> u64 {
         if !box_ok(r) { continue }
         let .Some(rect) = r.intersect(Rect { x: 0.0, y: 0.0, w: d.w, h: d.h }) else { continue }
         let strong = std.f64.max(d.style.width, rect.h / 4.0)
-        let style = Style { opacity: 1.0, ..d.style.with(.Width { px: strong }) }
-        added.push(Layer { id: d.next_id, shape: .Blur { rect }, style, hidden: false })
+        let style = if solid { Style { color: 0x000000, opacity: 1.0, fill: true, ..d.style } } else { Style { opacity: 1.0, ..d.style.with(.Width { px: strong }) } }
+        let shape: Shape = if solid { .Rect { rect } } else { .Blur { rect } }
+        added.push(Layer { id: d.next_id, shape, style, hidden: false })
         d.next_id = d.next_id + 1
     }
     let n = added.len()
     if n == 0 { return 0 }
-    added.append_move(std.mem.replace(mut d.now.layers, []))
-    d.now.layers = move added
+    if on_top { d.now.layers.append_move(move added) } else {
+        added.append_move(std.mem.replace(mut d.now.layers, []))
+        d.now.layers = move added
+    }
     d.now.hide_all = false
     let _ = commit(mut d, move before)
     n
+}
+
+pub fn Document.covers(d: Document) -> Vec<Rect> {
+    let out: Vec<Rect> = []
+    for l in d.now.layers {
+        let solid = l.shape is .Rect { .. } | .RoundRect { .. } && l.style.fill && l.style.opacity >= 1.0
+        if solid || l.shape is .Blur { .. } | .Pixelate { .. } { out.push(l.bounds()) }
+    }
+    out
+}
+
+pub fn Document.labels(d: Document) -> Vec<Rect> {
+    [l.bounds() for l in d.now.layers if d.is_visible(l) && l.shape is .Text { .. } | .Step { .. } | .Emoji { .. }]
 }
 
 // Crop

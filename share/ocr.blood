@@ -10,7 +10,7 @@ namespace share
 pub struct OcrBox { pub rect: Rect, pub text: str, pub spans: Vec<Span> = [] }
 
 /// The boxes of one image, in reading order.
-pub struct OcrResult { pub path: str, pub boxes: Vec<OcrBox> }
+pub struct OcrResult { pub path: str, pub boxes: Vec<OcrBox>, pub quick: bool = false }
 
 /// Reads the text of an image in the background. Posts `ocr.done` (path, text) or `ocr.error`.
 pub fn ocr(path: str) needs { Native } fails { ShareError } { start_vision(path, 0)? }
@@ -44,7 +44,7 @@ pub fn parse_boxes(payload: str) -> OcrResult {
     for i in 1..fields.len() {
         if parse_box(fields[i]) is .Some(b) { boxes.push(b.clone()) }
     }
-    OcrResult { path: fields[0].clone(), boxes }
+    OcrResult { path: fields[0].clone(), boxes, quick: fields.len() > 1 && fields[1] == "quick" }
 }
 
 // `x,y,w,h,text`, or with spans `x,y,w,h;start:end:x:y:w:h;..,text`.

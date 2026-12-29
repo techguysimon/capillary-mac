@@ -1,0 +1,51 @@
+namespace share
+
+priv fn spot(x: f64, y: f64, w: f64) -> Rect { Rect { x, y, w, h: 20.0 } }
+priv fn whole_view() -> Rect { Rect { x: 0.0, y: 0.0, w: 1000.0, h: 800.0 } }
+priv fn mail() -> Vec<OcrBox> { [cell("Contact", 10.0, 10.0, 80.0), cell("jane@example.com", 200.0, 100.0, 200.0)] }
+
+test "text that is gone passes, and other text does not matter" {
+    let p = prove(mail(), [cell("Contact", 10.0, 10.0, 80.0)], [spot(198.0, 98.0, 206.0)], [], whole_view())
+    assert p.hidden == 1 && p.readable.is_empty()
+}
+
+test "misread text in a hidden area is still readable" {
+    let p = prove(mail(), [cell("jqne@exampIe", 200.0, 100.0, 180.0)], [spot(198.0, 98.0, 206.0)], [], whole_view())
+    assert p.hidden == 1 && p.readable.len() == 1 && p.readable[0].x == 200.0
+}
+
+test "a sensitive part without a cover is reported" {
+    let covers = [spot(10.0, 10.0, 80.0)]
+    let p = prove(mail(), [cell("jane@example.com", 200.0, 100.0, 200.0)], covers, [], whole_view())
+    assert p.hidden == 1 && p.readable.len() == 1 && p.readable[0].y == 100.0
+}
+
+test "a copy of a secret in another place is reported" {
+    let p = prove(mail(), [cell("jane@example.com,", 600.0, 500.0, 200.0)], [spot(198.0, 98.0, 206.0)], [], whole_view())
+    assert p.readable.len() == 1 && p.readable[0].x == 600.0
+}
+
+test "a typed label on a cover is not a leak, but the secret below it is" {
+    let covers = [spot(198.0, 98.0, 206.0)]
+    let labels = [spot(198.0, 98.0, 206.0)]
+    assert prove(mail(), [cell("removed", 200.0, 100.0, 70.0)], covers, labels, whole_view()).readable.is_empty()
+    assert prove(mail(), [cell("jane@example.com", 200.0, 100.0, 200.0)], covers, labels, whole_view()).readable.len() == 1
+}
+
+test "a crop moves the places and drops what is outside" {
+    let covers = [spot(198.0, 98.0, 206.0), spot(10.0, 10.0, 80.0)]
+    let view = Rect { x: 100.0, y: 50.0, w: 500.0, h: 300.0 }
+    let p = prove(mail(), [cell("jane@example.com", 100.0, 50.0, 200.0)], covers, [], view)
+    assert p.hidden == 1 && p.readable.len() == 1 && p.readable[0] == spot(200.0, 100.0, 200.0)
+}
+
+test "covers on the same place count one time" {
+    let p = prove(mail(), [], [spot(198.0, 98.0, 206.0), spot(198.0, 98.0, 206.0), spot(202.0, 99.0, 100.0)], [], whole_view())
+    assert p.hidden == 1
+}
+
+test "the quick reader is marked in the result" {
+    let r = parse_boxes("/a.png\tquick\t1,2,30,10,a b")
+    assert r.quick && r.boxes.len() == 1
+    assert !parse_boxes("/a.png\t1,2,30,10,quick").quick && !parse_boxes("/a.png").quick
+}

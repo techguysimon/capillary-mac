@@ -36,7 +36,12 @@ Today it is a capture app. The agent half of the tagline is a direction: see the
 
 - Arrow, line, box, rounded box, oval, pen, text, highlighter, loupe, step numbers, emoji and crop.
 - Blur and pixelate. "Hide sensitive info" looks for things like emails, card numbers, keys and
-  passwords, and blurs what it finds.
+  passwords, and hides what it finds with a blur, or with a solid black box if you turn on "Use a
+  solid box".
+- A check of the finished picture. After hiding, and again when you copy, save, pin, drag, share or
+  upload an edited picture with hidden parts, Capillary reads the finished picture and tells you if a
+  hidden or sensitive part is still readable. It marks the place, and "Cover" puts a solid box on it.
+  The check warns you. It does not stop you.
 - Undo and redo.
 
 **After a capture**
@@ -169,6 +174,9 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the package rules, events and command
   apps, and uploads to a real web server or S3 service.
 - "Hide sensitive info" can miss things. It depends on text recognition, so check the picture before
   you share it.
+- The check of a finished picture has the same limit: "none readable" means that text recognition could
+  not read it, not that nobody can. It runs after the action, so a warning can come just after a copy or
+  an upload. A picture without a blur, a pixelate mark or a solid box is not checked.
 - If accurate text recognition takes more than 8 seconds, the app switches to a faster, less exact
   method. A tall picture is read in parts, and the limit is for each part.
 - A scrolling capture stops at 120 frames. The windows freeze while a very long one is joined.
@@ -179,7 +187,6 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the package rules, events and command
 
 These are planned. None of them is built.
 
-- **Verified redaction with a proof step.** Today's blur has no check that the text is really gone.
 - **Structured capture packets.**
 - **Capture recipes.**
 - **Searchable local archive.** The history already has a basic search by name, app, type, date, link,
