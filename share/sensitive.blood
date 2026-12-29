@@ -353,6 +353,14 @@ priv fn is_card(s: str, start: u64, end: u64) -> bool {
     sum % 10 == 0 && !same
 }
 
+priv fn word_before(s: str, from: u64) -> (u64, u64) {
+    let end = from
+    while end > 0 && !is_alnum(s.byte(end - 1)) { end = end - 1 }
+    let start = end
+    while start > 0 && is_alnum(s.byte(start - 1)) { start = start - 1 }
+    (start, end)
+}
+
 priv fn is_ipv4(s: str, low: str, g: Groups) -> bool {
     let v: Vec<u64> = []
     for p in g.spans {
@@ -364,8 +372,13 @@ priv fn is_ipv4(s: str, low: str, g: Groups) -> bool {
     // Loopback, masks and "any" say nothing about a person. `1.0.0.0` is a version.
     if v[0] == 0 || v[0] == 127 || (v[0] == 255 && v[1] == 255) || (v[1] == 0 && v[2] == 0 && v[3] == 0) { return false }
     let start = g.spans[0].0
-    let near = low[low.floor_char_boundary(if start > 14 { start - 14 } else { 0 })..start]
-    !(near.contains("version") || near.contains("ver.") || near.contains("ver ") || near.contains("build") || near.contains("release") || near.contains("section"))
+    let at_word = word_before(low, start)
+    let word = low[at_word.0..at_word.1]
+    while word == "is" || word == "number" || word == "no" {
+        at_word = word_before(low, at_word.0)
+        word = low[at_word.0..at_word.1]
+    }
+    !(word == "ver" || word.contains("version") || word.contains("build") || word.contains("release") || word.contains("section"))
 }
 
 priv fn is_ipv6(t: str) -> bool {
