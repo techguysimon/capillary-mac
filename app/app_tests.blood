@@ -64,3 +64,19 @@ test "a webcam corner stays in its limits" {
     assert after([Msg.SetCorner { ix: 9 }]).settings.record.webcam_corner == 3
     assert after([Msg.SetCorner { ix: 1 }]).settings.record.webcam_corner == 1
 }
+
+test "the launcher has room for a notice" {
+    let quiet = launcher_height(State { screen_ok: true })
+    let short = launcher_height(State { screen_ok: true, notice: "The capture folder cannot be used." })
+    let long = launcher_height(State { screen_ok: true, notice: "${partial_text(19, 20)} All the pictures are in /Users/me/Library/Application Support/Capillary/captures/Capture 2026-12-29 09.23.26.frames." })
+    assert quiet == 460.0
+    assert short >= quiet + 50.0
+    assert long >= short + 60.0
+    assert launcher_height(State { notice: "Short." }) > launcher_height(State {})
+}
+
+test "a longer message stays longer" {
+    assert reading_ms("Copied.") == 2200
+    assert reading_ms(partial_text(19, 20)) >= 6000
+    assert reading_ms(partial_text(19, 20).repeat(9)) == 9000
+}
