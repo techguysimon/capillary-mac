@@ -26,9 +26,11 @@ pub struct Core {
     pub quit: bool = false
 }
 
-pub fn say(mut s: State, text: str) needs { shell.Mac } {
-    s.notice = text.clone()
-    let _ = try shell.toast(product_name(), text)
+pub fn say(mut s: State, text: str) needs { shell.Mac } { say_more(mut s, text, "") }
+
+fn say_more(mut s: State, text: str, more: str) needs { shell.Mac } {
+    s.notice = if more.is_empty() { text.clone() } else { "$text $more" }
+    let _ = try shell.toast(product_name(), text, reading_ms(text))
 }
 
 /// A new path for our own copy of a capture, such as `Capture 2026-12-26 19.04.09.png`.
@@ -293,8 +295,8 @@ fn finish_capture(d: capture.Done, mut s: State, mut c: Core) needs { Mac, Shari
     keep(d.path, .Image, d.mode, size.w, size.h, 0, mut s, mut c)
 }
 
-fn partial_text(used: u64, all: u64, folder: str) -> str {
-    "The page is not complete. The capture stops after picture ${used} of ${all}, because the next one did not fit. All the pictures are in ${folder}."
+fn partial_text(used: u64, all: u64) -> str {
+    "The page is not complete. The capture stops after picture ${used} of ${all}, because the next one did not fit."
 }
 
 fn finish_scroll(frames: capture.Frames, mut s: State, mut c: Core) needs { Mac, Sharing, std.sys.Fs, std.sys.Clock, std.sys.Env } {
@@ -308,10 +310,10 @@ fn finish_scroll(frames: capture.Frames, mut s: State, mut c: Core) needs { Mac,
                 let _ = try std.sys.Fs.remove(frames.folder)
             }
             keep(out, .Image, "scroll", page.size.w, page.size.h, 0, mut s, mut c)
-            if page.problem.is_some() { say(mut s, partial_text(page.used, paths.len(), frames.folder)) }
+            if page.problem.is_some() { say_more(mut s, partial_text(page.used, paths.len()), "All the pictures are in ${frames.folder}.") }
         }
         // The frames stay, so that the user does not lose the capture.
-        .Err(e) => say(mut s, "${e.message()} The separate pictures are in ${frames.folder}.")
+        .Err(e) => say_more(mut s, e.message(), "The separate pictures are in ${frames.folder}.")
     }
 }
 

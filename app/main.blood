@@ -6,7 +6,11 @@ fn shell_windows(s: State, mut sh: ui.app.Shell<Win, Msg>) {
     sh.window_with(Win.Anchor, product_name(), ui.app.WindowSpec {
         kind: .OverlayHud { size: ui.app.Size { w: 1.0, h: 1.0 }, ignores_mouse: true, visible: false }
     })
-    if s.launcher { sh.window(Win.Launcher, product_name(), 560.0, if s.screen_ok { 460.0 } else { 570.0 }); sh.on_close(Msg.Close { win: .Launcher }) }
+    if s.launcher {
+        let size = ui.app.Size { w: 560.0, h: launcher_height(s) }
+        sh.window_with(Win.Launcher, product_name(), ui.app.WindowSpec { kind: .Standard { initial_size: size, min: .Some(size) } })
+        sh.on_close(Msg.Close { win: .Launcher })
+    }
     if s.history { sh.window(Win.History, "History", 860.0, 620.0); sh.on_close(Msg.Close { win: .History }) }
     if s.settings_open { sh.window(Win.Settings, "Settings", 620.0, 640.0); sh.on_close(Msg.Close { win: .Settings }) }
     for e in s.editors {

@@ -35,6 +35,15 @@ fn notice(s: State, mut v: ui.View<Msg>) {
     }
 }
 
+fn launcher_height(s: State) -> f32 {
+    let h = if s.screen_ok { 460.0 } else { 570.0 }
+    if s.notice.is_empty() { return h }
+    let lines = (s.notice.len() + 49) / 50
+    h + 32.0 + lines.to_f32() * 21.0
+}
+
+fn reading_ms(text: str) -> u32 { std.num.clamp(text.len() * 65, 2200u64, 9000u64).to_u32() }
+
 /// One launcher tile: a symbol, a name and the shortcut.
 fn tile(mut v: ui.View<Msg>, s: State, key: str, symbol: str, name: str, command: str) {
     let c = ink()
