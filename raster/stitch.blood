@@ -375,11 +375,23 @@ pub fn stitch_vertical(frames: [Image]) -> Image fails { Error } {
     Stitcher.finish(move s)?
 }
 
+pub struct Joined { pub size: ImageSize, pub used: u64, pub problem: Option<Error> }
+
 /// The same for picture files. Only one frame is in memory at a time.
-pub fn stitch_files(paths: [str], out: str) -> ImageSize needs { Native } fails { Error } {
+pub fn stitch_files(paths: [str], out: str) -> Joined needs { Native } fails { Error } {
     let s = Stitcher.new()
-    for p in paths { let _ = s.push(load(p)?)? }
+    let used: u64 = 0
+    let problem: Option<Error> = .None
+    for p in paths {
+        let step = try { let img = load(p)?; s.push(img)? }
+        if step is .Err(e) {
+            if s.step.is_none() { fail e }
+            problem = .Some(e)
+            break
+        }
+        used = used + 1
+    }
     let img = Stitcher.finish(move s)?
     save_png(img, out)?
-    ImageSize { w: img.w, h: img.h, dpi: img.dpi }
+    Joined { size: ImageSize { w: img.w, h: img.h, dpi: img.dpi }, used, problem }
 }
