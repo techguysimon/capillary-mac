@@ -293,15 +293,22 @@ fn finish_capture(d: capture.Done, mut s: State, mut c: Core) needs { Mac, Shari
     keep(d.path, .Image, d.mode, size.w, size.h, 0, mut s, mut c)
 }
 
+fn partial_text(used: u64, all: u64, folder: str) -> str {
+    "The page is not complete. The capture stops after picture ${used} of ${all}, because the next one did not fit. All the pictures are in ${folder}."
+}
+
 fn finish_scroll(frames: capture.Frames, mut s: State, mut c: Core) needs { Mac, Sharing, std.sys.Fs, std.sys.Clock, std.sys.Env } {
     let paths = capture.frame_paths(frames)
     let out = temp_path(c, "png") catch { std.sys.IoError { .. } => { say(mut s, "The capture folder cannot be used."); return } }
     // TODO: the join runs on the main thread, so the windows wait for it on a very long page.
     match try raster.stitch_files(paths, out) {
-        .Ok(size) => {
-            for p in paths { let _ = try std.sys.Fs.remove(p) }
-            let _ = try std.sys.Fs.remove(frames.folder)
-            keep(out, .Image, "scroll", size.w, size.h, 0, mut s, mut c)
+        .Ok(page) => {
+            if page.problem.is_none() {
+                for p in paths { let _ = try std.sys.Fs.remove(p) }
+                let _ = try std.sys.Fs.remove(frames.folder)
+            }
+            keep(out, .Image, "scroll", page.size.w, page.size.h, 0, mut s, mut c)
+            if page.problem.is_some() { say(mut s, partial_text(page.used, paths.len(), frames.folder)) }
         }
         // The frames stay, so that the user does not lose the capture.
         .Err(e) => say(mut s, "${e.message()} The separate pictures are in ${frames.folder}.")

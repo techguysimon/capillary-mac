@@ -193,3 +193,40 @@ test "numbered lines are not lost when the scroll step changes" {
         assert worst(got, page) == 0
     }
 }
+
+@timeout(ms: 60000)
+test "an interrupted scroll keeps the page up to the interruption" {
+    provide { std.sys.Host, Native } {
+        let t = folder()?
+        let page = numbered_page(500, 3000, 95, 30, 12)
+        let paths: Vec<str> = []
+        for at in [0u64, 80, 160, 400, 400, 640] {
+            let v = view_at(page, at, 800, 0, 0, false)?
+            if paths.len() >= 4 { paint_box(mut v, 380, 0, 120, 100, 0x606060) }
+            let path = "$t/${paths.len()}.png"
+            save_png(v, path)?
+            paths.push(path)
+        }
+        let got = stitch_files(paths, "$t/out.png")?
+        assert got.used == 4
+        assert got.problem is .Some(.NoOverlap { frame: 4 })
+        assert got.size.h == 1200
+        let want = crop(page, annotate.Rect { x: 0.0, y: 0.0, w: 500.0, h: 1200.0 })?
+        assert worst(load("$t/out.png")?, want) == 0
+
+        let whole = stitch_files(paths[0..4], "$t/whole.png")?
+        assert (whole.used, whole.size.h) == (4, 1200)
+        assert whole.problem.is_none()
+
+        save_png(view_at(long_page(500, 3000, 10), 1400, 800, 0, 0, false)?, paths[1])?
+        assert (try stitch_files(paths[0..2], "$t/none.png")).err() is .Some(.NoOverlap { frame: 1 })
+        assert (try std.sys.Fs.read("$t/none.png")).is_err()
+
+        std.sys.Fs.write(paths[3], std.bytes.of_str("not a picture"))?
+        save_png(view_at(page, 80, 800, 0, 0, false)?, paths[1])?
+        let torn = stitch_files(paths[0..4], "$t/torn.png")?
+        assert (torn.used, torn.size.h) == (3, 960)
+        assert torn.problem.is_some()
+        std.sys.Fs.remove_tree(t)?
+    }
+}
