@@ -230,3 +230,30 @@ test "an interrupted scroll keeps the page up to the interruption" {
         std.sys.Fs.remove_tree(t)?
     }
 }
+
+@timeout(ms: 60000)
+test "a jump past the common part of similar rows is reported" {
+    for (pitch, size, words) in [(95u64, 30u64, 12u64), (44, 24, 14), (24, 14, 34)] {
+        let page = numbered_page(500, 3000, pitch, size, words)
+        let a = view_at(page, 200, 800, 0, 0, false)?
+        for jump in [811u64, (810 / pitch + 1) * pitch, 1013, (1300 / pitch + 1) * pitch, 1900] {
+            assert (pitch, jump, find_shift(a, view_at(page, 200 + jump, 800, 0, 0, false)?)) == (pitch, jump, .Lost)
+        }
+        for jump in [37u64, 342, 503] {
+            assert find_shift(a, view_at(page, 200 + jump, 800, 0, 0, false)?) == .Moved { rows: jump }
+        }
+    }
+}
+
+@timeout(ms: 60000)
+test "a moving picture on an ordinary page does not stop the join" (seed: u64) {
+    let page = long_page(420, 2200, seed + 130)
+    let a = view_at(page, 200, 700, 0, 0, false)?
+    let b = view_at(page, 420, 700, 0, 0, false)?
+    let pick = seed + 7
+    for k in 0..40u64 {
+        paint_box(mut a, 300 + roll(mut pick, 60), 360 + k * 2, 8, 2, 0x303030)
+        paint_box(mut b, 300 + roll(mut pick, 60), 140 + k * 2, 8, 2, 0x303030)
+    }
+    assert find_shift(a, b) == .Moved { rows: 220 }
+}
