@@ -11,12 +11,19 @@ priv extern service Kit {
     fn snapshot(id: i32, path: [u8]) -> i32 = "bs_share_test_snapshot";
     fn ocr_limit(ms: i32) -> i32 = "bs_share_ocr_limit";
     fn ocr_was_fast() -> i32 = "bs_share_ocr_was_fast";
+    fn listeners(port: i32, mut out: [u8]) -> i64 = "bs_share_test_listeners";
     fn window(id: i32, mut out: [u8]) -> i64 = "bs_share_test_window";
 }
 
 priv fn board_state(name: str) -> str needs { Kit } {
     let buf: Vec<u8> = Vec.filled(4096, 0u8)
     let n = Kit.board(name, mut buf)
+    text_of(buf, n)
+}
+
+priv fn listen_state(port: i32) -> str needs { Kit } {
+    let buf: Vec<u8> = Vec.filled(256, 0u8)
+    let n = Kit.listeners(port, mut buf)
     text_of(buf, n)
 }
 
