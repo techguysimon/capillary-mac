@@ -42,6 +42,8 @@ pub enum Msg {
     DragOut { dx: f64, dy: f64 }
     DragDone
     Ask(Ask)
+    Solid(bool)
+    CoverSpots
     /// The host can send this to show a message.
     Note { text: str, tone: Tone }
     NoteOff(u64)
@@ -174,6 +176,8 @@ pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         }
         .DragDone => { s.drag_sent = false }
         .Ask(what) => ask(mut s, what)
+        .Solid(on) => { s.solid = on }
+        .CoverSpots => { settle(mut s); cover_spots(mut s) }
         .Note { text, tone } => notify(mut s, text, tone)
         .NoteOff(id) => { if s.note is .Some(n) { if n.id == id { s.note = .None } } }
     }
@@ -184,7 +188,7 @@ pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
     if s.note is .Some(n) {
         if s.note_timed != n.id {
             s.note_timed = n.id
-            cmds.after(std.time.millis(if n.tone is .Bad { 7000 } else { 3200 }), .NoteOff(n.id))
+            cmds.after(std.time.millis(match n.tone { .Bad => 7000, .Plain => 5500, .Good => 3200 }), .NoteOff(n.id))
         }
     }
 }

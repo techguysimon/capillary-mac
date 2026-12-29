@@ -1,0 +1,89 @@
+namespace share
+
+pub struct Proof { pub hidden: u64, pub readable: Vec<Rect> }
+
+priv struct Word { text: str, rect: Rect }
+
+pub fn prove(source: [OcrBox], shown: [OcrBox], covers: [Rect], labels: [Rect], view: Rect) -> Proof {
+    let sensitive = [f.rect for f in find_sensitive(source)]
+    let areas: Vec<Rect> = []
+    let large_first = [c for c in covers]
+    large_first.sort_by { (a: Rect, b: Rect) -> Ordering => compare(b.w * b.h, a.w * a.h) }
+    for r in large_first { add_area(mut areas, r, view) }
+    let hidden = areas.len()
+    for r in sensitive { add_area(mut areas, r, view) }
+    let secrets: Vec<str> = []
+    for w in words_of(source) {
+        let inside = sensitive.any { r => part_in(w.rect, r) >= 0.5 }
+        if inside && is_distinct(w.text) { secrets.push(core_text(w.text)) }
+    }
+    let spots: Vec<Rect> = [Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 } for _ in areas]
+    let copies: Vec<Rect> = []
+    for w in words_of(shown) {
+        let r = Rect { x: w.rect.x + view.x, y: w.rect.y + view.y, ..w.rect }
+        let text = core_text(w.text)
+        if std.text.char_count(text) < 2 { continue }
+        let repeated = secrets.any { t => t == text }
+        let own = labels.any { l => part_in(r, l) >= 0.5 }
+        if own && !repeated { continue }
+        let at = areas.find_index { a => part_in(r, a) >= 0.5 }
+        if at is .Some(i) { spots[i] = joined(spots[i], r) } else if repeated { copies.push(r) }
+    }
+    let readable = [r for r in spots if r.w > 0.0]
+    readable.append_move(move copies)
+    Proof { hidden, readable }
+}
+
+priv fn add_area(mut areas: Vec<Rect>, r: Rect, view: Rect) {
+    let x = std.f64.max(r.x, view.x)
+    let y = std.f64.max(r.y, view.y)
+    let w = std.f64.min(r.x + r.w, view.x + view.w) - x
+    let h = std.f64.min(r.y + r.h, view.y + view.h) - y
+    if w <= 0.0 || h <= 0.0 { return }
+    let c = Rect { x, y, w, h }
+    let known = areas.any { a => part_in(c, a) >= 0.8 }
+    if !known { areas.push(c) }
+}
+
+priv fn part_in(r: Rect, a: Rect) -> f64 {
+    let w = std.f64.min(r.x + r.w, a.x + a.w) - std.f64.max(r.x, a.x)
+    let h = std.f64.min(r.y + r.h, a.y + a.h) - std.f64.max(r.y, a.y)
+    if w <= 0.0 || h <= 0.0 { 0.0 } else { w * h / (r.w * r.h) }
+}
+
+priv fn joined(a: Rect, b: Rect) -> Rect {
+    if a.w <= 0.0 { return b }
+    let x = std.f64.min(a.x, b.x)
+    let y = std.f64.min(a.y, b.y)
+    Rect { x, y, w: std.f64.max(a.x + a.w, b.x + b.w) - x, h: std.f64.max(a.y + a.h, b.y + b.h) - y }
+}
+
+priv fn words_of(boxes: [OcrBox]) -> Vec<Word> {
+    let out: Vec<Word> = []
+    for b in boxes {
+        let from: u64 = 0
+        for i in 0..b.text.len() + 1 {
+            let ends = i == b.text.len() || b.text.byte(i) == ' ' || b.text.byte(i) == '\t'
+            if !ends { continue }
+            if i > from { out.push(Word { text: b.text[from..i].clone(), rect: part_rect(b, from, i) }) }
+            from = i + 1
+        }
+    }
+    out
+}
+
+priv fn is_core(c: u8) -> bool { c >= 128 || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
+
+priv fn core_text(s: str) -> str {
+    let from: u64 = 0
+    let to = s.len()
+    while from < to && !is_core(s.byte(from)) { from += 1 }
+    while to > from && !is_core(s.byte(to - 1)) { to -= 1 }
+    s[from..to].clone()
+}
+
+priv fn is_distinct(s: str) -> bool {
+    if s.len() < 4 { return false }
+    for i in 0..s.len() { if s.byte(i) == '@' || (s.byte(i) >= '0' && s.byte(i) <= '9') { return true } }
+    false
+}

@@ -102,12 +102,16 @@ pub fn sharing_event(e: native.Event, mut s: State, mut c: Core) needs { Mac, Sh
         }
         "ocr.detail" => {
             let found = share.parse_boxes(e.payload)
-            let rects = [annotate.Rect { x: h.rect.x, y: h.rect.y, w: h.rect.w, h: h.rect.h } for h in share.find_sensitive(found.boxes)]
-            for w in mut s.editors { if w.state.path == found.path { editor.apply_sensitive(mut w.state, rects) } }
+            if take_check(found.path, mut c) is .Some(q) { finish_check(q, .Some(found), mut s, mut c) }
+            else { source_read(found, mut s, mut c) }
         }
         "ocr.error" => {
+            if take_check(f[0], mut c) is .Some(q) { finish_check(q, .None, mut s, mut c); return }
             drop_scratch(f[0], mut c)
-            for w in mut s.editors { if w.state.path == f[0] { editor.set_busy(mut w.state, "") } }
+            let asked = s.editors.any { w => w.state.path == f[0] && w.hiding }
+            for w in mut s.editors { if w.state.path == f[0] && w.hiding { w.hiding = false; editor.set_busy(mut w.state, "") } }
+            let checking = c.checks.any { q => q.source == f[0] }
+            if !asked && checking { return }
             say(mut s, if f.len() > 1 { f[1].clone() } else { "The text was not read." })
         }
         "upload.progress" => if f.len() > 1 { s.progress = "Uploading: ${f[1]}%" }
@@ -176,7 +180,7 @@ fn export_editor(ix: u64, mut s: State, mut c: Core) -> Option<str> needs { rast
 }
 
 /// Saves the picture of an editor in `dir`, with the user's name rule and format.
-pub fn save_editor(id: u64, dir: str, mut s: State, c: Core) needs { raster.Native, std.sys.Fs, std.sys.Clock } {
+pub fn save_editor(id: u64, dir: str, mut s: State, mut c: Core) needs { Sharing, raster.Native, std.sys.Fs, std.sys.Clock } {
     let .Some(ix) = s.editors.find_index { w => w.id == id } else { return }
     let out = try {
         let parts = shell.NameParts { app: c.front.clone(), mode: "edited", when: shell.now()? }
@@ -184,7 +188,7 @@ pub fn save_editor(id: u64, dir: str, mut s: State, c: Core) needs { raster.Nati
     } catch { std.sys.IoError { .. } => { editor.notify(mut s.editors[ix].state, "The save folder cannot be used.", .Bad); return } }
     s.dirty = true
     match try editor.export_to(s.editors[ix].state, out, s.settings.jpeg_quality.to_f64() / 100.0) {
-        .Ok(_) => { editor.mark_saved(mut s.editors[ix].state); s.editors[ix].warned = false; editor.notify(mut s.editors[ix].state, "Saved: ${out}", .Good) }
+        .Ok(_) => { editor.mark_saved(mut s.editors[ix].state); s.editors[ix].warned = false; editor.notify(mut s.editors[ix].state, "Saved: ${out}", .Good); start_check(ix, out, "Saved", true, mut s, mut c) }
         .Err(e) => editor.notify(mut s.editors[ix].state, e.message(), .Bad)
     }
 }
@@ -214,6 +218,13 @@ pub fn unsaved_work(mut s: State) -> bool {
 
 /// Does what the user asked for in each editor.
 pub fn serve_editors(mut s: State, mut c: Core) needs { Mac, Sharing, std.sys.Fs, std.sys.Clock, std.sys.Env } {
+    for i in 0..s.editors.len() {
+        let solid = s.editors[i].state.solid
+        if solid == s.settings.solid_cover { continue }
+        s.settings.solid_cover = solid
+        s.dirty = true
+        for w in mut s.editors { w.state.solid = solid }
+    }
     let ix: u64 = 0
     while ix < s.editors.len() {
         let id = s.editors[ix].id
@@ -233,7 +244,7 @@ fn answer(r: Result<(), share.ShareError>, good: str, ix: u64, mut s: State) {
 fn serve(r: editor.Request, ix: u64, id: u64, mut s: State, mut c: Core) needs { Mac, Sharing, std.sys.Fs, std.sys.Clock, std.sys.Env } {
     let leaves = match r { .Share { .. } | .Upload | .Drag => true, _ => false }
     if leaves && s.editors[ix].state.is_exposed() {
-        editor.notify(mut s.editors[ix].state, "The blur is off, so private parts are visible. Turn the marks on first.", .Bad)
+        editor.notify(mut s.editors[ix].state, "The cover is off, so private parts are visible. Turn the marks on first.", .Bad)
         return
     }
     match r {
@@ -241,20 +252,23 @@ fn serve(r: editor.Request, ix: u64, id: u64, mut s: State, mut c: Core) needs {
         .Ocr { source } => answer(try share.ocr(source), "", ix, mut s)
         .HideSensitive { source } => {
             editor.set_busy(mut s.editors[ix].state, "Looking for sensitive text…")
+            s.editors[ix].hiding = true
             if (try share.ocr_detail(source)) is .Err(e) {
+                s.editors[ix].hiding = false
                 editor.set_busy(mut s.editors[ix].state, "")
                 editor.notify(mut s.editors[ix].state, e.message, .Bad)
             }
         }
         .Save { .. } => match try s.settings.save_dir() {
-            .Ok(dir) => save_editor(id, dir, mut s, c)
+            .Ok(dir) => save_editor(id, dir, mut s, mut c)
             .Err(_) => editor.notify(mut s.editors[ix].state, "The home folder is not known.", .Bad)
         }
         .SaveAs { .. } => { c.folder_for = id; let _ = try shell.choose_folder(s.settings.save_dir() ?? "/", "Save here") }
-        .Copy => if export_editor(ix, mut s, mut c) is .Some(p) { answer(try share.copy_image(p, share.general_board()), "Copied", ix, mut s) }
-        .Share { x, y } => if export_editor(ix, mut s, mut c) is .Some(p) { answer(try share.share_sheet(p, .KeyWindow { x, y, w: 1.0, h: 1.0 }), "", ix, mut s) }
-        .Drag => if export_editor(ix, mut s, mut c) is .Some(p) { answer(try share.begin_drag(p, 0), "", ix, mut s) }
-        .Pin => if export_editor(ix, mut s, mut c) is .Some(p) { pin_picture(p, mut s) }
-        .Upload => if export_editor(ix, mut s, mut c) is .Some(p) { upload_file(p, mut s, c) }
+        .Copy => if export_editor(ix, mut s, mut c) is .Some(p) { answer(try share.copy_image(p, share.general_board()), "Copied", ix, mut s); start_check(ix, p, "Copied", true, mut s, mut c) }
+        .Share { x, y } => if export_editor(ix, mut s, mut c) is .Some(p) { answer(try share.share_sheet(p, .KeyWindow { x, y, w: 1.0, h: 1.0 }), "", ix, mut s); start_check(ix, p, "", true, mut s, mut c) }
+        .Drag => if export_editor(ix, mut s, mut c) is .Some(p) { answer(try share.begin_drag(p, 0), "", ix, mut s); start_check(ix, p, "", true, mut s, mut c) }
+        .Pin => if export_editor(ix, mut s, mut c) is .Some(p) { pin_picture(p, mut s); start_check(ix, p, "", true, mut s, mut c) }
+        .Upload => if export_editor(ix, mut s, mut c) is .Some(p) { upload_file(p, mut s, c); start_check(ix, p, "", true, mut s, mut c) }
+        .Check => check_now(ix, mut s, mut c)
     }
 }

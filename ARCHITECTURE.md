@@ -62,7 +62,7 @@ Dependencies: `annotate` has none. `raster` uses `annotate`. `capture`, `record`
 | `ocr.done` | path, text (`\n`, `\t` and `\\` escaped) | `share` |
 | `ocr.error` | path, message | `share` |
 | `ocr.boxes` | path, then `x,y,w,h,text` fields (text escaped) | `share` |
-| `ocr.detail` | as `ocr.boxes`, with the parts of each line | `share` |
+| `ocr.detail` | as `ocr.boxes`, with the parts of each line; a first field `quick` marks the less exact reader | `share` |
 | `ocr.codes` | path, then code fields | `share` |
 | `upload.progress` | path, percent | `share` |
 | `upload.done` | path, link | `share` |

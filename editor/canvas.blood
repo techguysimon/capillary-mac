@@ -36,7 +36,9 @@ priv fn stage(s: State, mut v: ui.View<Msg>, size: CanvasSize) {
         }
         v.on_input { move e => canvas_event(s, move e, size, field) }
         if s.typing is .Some(t) { typing_field(s, t, mut v, p) }
-        if s.is_exposed() { exposed_warning(mut v) }
+        let spots = s.unsafe_spots().len()
+        if s.is_exposed() { warning(mut v, "The cover is off. Copies and files show the private parts.", "Turn on", .ToggleMarks) }
+        else if spots > 0 { warning(mut v, "${readable_text(spots)}.", "Cover", .CoverSpots) }
         message(s, mut v)
     }
 }
@@ -137,6 +139,13 @@ priv fn marks(s: State, p: Viewport, size: CanvasSize, mut c: ui.canvas.Ctx) {
     let f = s.frame()
     c.set_clip(ui.Rect.new(0.0, 0.0, size.w.to_f32(), size.h.to_f32()))
     if s.tool is .Crop { crop_marks(s, p, mut c); return }
+    for r in s.unsafe_spots() {
+        let (x, y) = p.to_view(r.x - f.x, r.y - f.y)
+        let w = r.w * p.k + 8.0
+        let h = r.h * p.k + 8.0
+        outline(mut c, x - 4.0, y - 4.0, w, h, ui.canvas.StrokeStyle { width: 5.0, ink: rgba(0x000000, 0.45) })
+        outline(mut c, x - 4.0, y - 4.0, w, h, ui.canvas.StrokeStyle { width: 2.5, ink: rgb(C_WARN) })
+    }
     let dark = ui.canvas.StrokeStyle { width: 2.0, ink: rgba(0x000000, 0.3) }
     let line = ui.canvas.StrokeStyle { width: 1.0, ink: rgb(C_ACCENT_HI) }
     if s.hover is .Some(at) {
@@ -213,8 +222,7 @@ priv fn no_picture(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-/// Stays on the canvas while the hidden annotations include a blur or a pixelate mark.
-priv fn exposed_warning(mut v: ui.View<Msg>) {
+priv fn warning(mut v: ui.View<Msg>, text: str, action: str, move msg: Msg) {
     v.col("exposed", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets { top: 14.0 } }) { mut v =>
         let st = v.style(ui.Style {
             bg: .Some(rgb(0x3A2A16)), border_w: 1.0, border: .Some(rgb(0x8A6430)), radius: 10.0
@@ -222,8 +230,8 @@ priv fn exposed_warning(mut v: ui.View<Msg>) {
         })
         v.row("pill", ui.Box { w: .Hug, h: .Hug, gap: 10.0, align: .Center, style: st }) { mut v =>
             v.system_symbol("glyph", "exclamationmark.triangle.fill", 18.0, 14.0, 1, .Color { color: rgb(C_WARN) })
-            v.text("t", "Blur is off. Copies and files show the private parts.", v.style(text_style(12.5, ui.FACE_MEDIUM, C_TEXT)))
-            push_button(mut v, "show", "", "Turn on", .Quiet, .Hug, .ToggleMarks)
+            v.text("t", text, v.style(text_style(12.5, ui.FACE_MEDIUM, C_TEXT)))
+            push_button(mut v, "show", "", action, .Quiet, .Hug, msg)
         }
     }
 }
@@ -233,6 +241,7 @@ priv fn message(s: State, mut v: ui.View<Msg>) {
     let busy = !s.busy.is_empty()
     let text = if busy { s.busy.clone() } else if s.note is .Some(n) { n.text.clone() } else { return }
     let bad = if s.note is .Some(n) { !busy && n.tone is .Bad } else { false }
+    let plain = if s.note is .Some(n) { n.tone is .Plain } else { false }
     v.col("message", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .End, pad: ui.Insets { bottom: 18.0 } }) { mut v =>
         let st = v.style(ui.Style {
             bg: .Some(rgb(0x2B2B2F)), border_w: 1.0, border: .Some(rgb(if bad { 0x7A4A2A } else { 0x424248 })), radius: 10.0
@@ -244,7 +253,7 @@ priv fn message(s: State, mut v: ui.View<Msg>) {
                     c.arc(ui.canvas.Pt.new(7.0, 7.0), 5.5, 0.0, 4.4, ui.canvas.StrokeStyle { width: 1.8, ink: rgb(C_ACCENT_HI), caps: ui.CAP_ROUND, drift: .Spin { rad_per_s: 6.0 } })
                 }
             } else {
-                v.system_symbol("glyph", if bad { "exclamationmark.triangle.fill" } else { "checkmark.circle.fill" }, 16.0, 13.0, 1, .Color { color: rgb(if bad { C_WARN } else { 0x8FC29B }) })
+                v.system_symbol("glyph", if bad { "exclamationmark.triangle.fill" } else if plain { "info.circle.fill" } else { "checkmark.circle.fill" }, 16.0, 13.0, 1, .Color { color: rgb(if bad { C_WARN } else if plain { C_DIM } else { 0x8FC29B }) })
             }
             v.text("t", text, v.style(text_style(12.5, ui.FACE_MEDIUM, C_TEXT)))
         }

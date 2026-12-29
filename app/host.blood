@@ -23,6 +23,7 @@ pub struct Core {
     pub exports: Vec<(str, str)> = []
     /// Pictures that only text recognition uses. They are deleted after it.
     pub scratch: Vec<str> = []
+    pub checks: Vec<PictureCheck> = []
     pub quit: bool = false
 }
 
@@ -162,7 +163,9 @@ pub fn open_entry(e: shell.Entry, mut s: State, mut c: Core) needs { shell.Mac, 
         return
     }
     for w in s.editors { if w.entry == e.id { shell.activate(); return } }
-    s.editors.push(EditorWindow { id: c.next_editor, entry: e.id.clone(), state: editor.open(e.path) })
+    let opened = editor.open(e.path)
+    opened.solid = s.settings.solid_cover
+    s.editors.push(EditorWindow { id: c.next_editor, entry: e.id.clone(), state: move opened })
     c.next_editor += 1
     shell.activate()
 }
@@ -252,7 +255,7 @@ pub fn handle_event(e: native.Event, mut s: State, mut c: Core) needs { Mac, Sha
         }
         "folder.picked" => {
             if c.folder_for == 0 { s.settings.save_folder = e.payload.clone(); s.dirty = true }
-            else { save_editor(c.folder_for, e.payload, mut s, c) }
+            else { save_editor(c.folder_for, e.payload, mut s, mut c) }
             c.folder_for = 0
         }
         "shortcut.recorded" => match try shell.Shortcut.from_payload(e.payload) {
