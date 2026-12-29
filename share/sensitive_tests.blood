@@ -45,6 +45,15 @@ test "addresses of computers" {
     expect("127.0.0.1 0.0.0.0 255.255.255.0 version 10.2.3.4 v1.2.3.4 1.2.3.4.5 999.1.1.1", "")
 }
 
+test "an address after a word that only looks like a version is found" {
+    for lead in ["server ", "Server: ", "driver ", "server. ", "build server ", "release host ", "version 2 server "] {
+        expect("${lead}192.0.2.44", "IpAddress=192.0.2.44")
+    }
+    for lead in ["ver ", "ver. ", "Version: ", "app_version=", "version is ", "build ", "Release ", "releases/", "section "] {
+        expect("${lead}1.2.3.4", "")
+    }
+}
+
 test "keys and tokens" {
     let key = "sk-proj-${"Ab3dEf6hIj9kLm2nOp5q"}"
     expect("key $key end", "Token=$key")
