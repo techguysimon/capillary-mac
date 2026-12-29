@@ -148,3 +148,48 @@ test "frames of different sizes are refused" {
     assert (try stitch_vertical([a, b])).err() is .Some(.FrameSize { frame: 1 })
     assert (try stitch_vertical([])).err() is .Some(.BadSize)
 }
+
+priv fn paint_digit(mut img: Image, x: u64, y: u64, size: u64, digit: u64) {
+    let shapes = [0x7Bu64, 0x48, 0x3D, 0x6D, 0x4E, 0x67, 0x77, 0x49, 0x7F, 0x6F]
+    let on = shapes[digit]
+    let thin = std.num.max(size / 6, 1)
+    let wide = size / 2
+    let half = size / 2
+    if on & 1 != 0 { paint_box(mut img, x, y, wide, thin, 0x202020) }
+    if on & 2 != 0 { paint_box(mut img, x, y, thin, half, 0x202020) }
+    if on & 4 != 0 { paint_box(mut img, x, y + half - thin / 2, wide, thin, 0x202020) }
+    if on & 8 != 0 { paint_box(mut img, x + wide - thin, y, thin, half, 0x202020) }
+    if on & 16 != 0 { paint_box(mut img, x, y + half, thin, half, 0x202020) }
+    if on & 32 != 0 { paint_box(mut img, x, y + size - thin, wide, thin, 0x202020) }
+    if on & 64 != 0 { paint_box(mut img, x + wide - thin, y + half, thin, half, 0x202020) }
+}
+
+priv fn numbered_page(w: u64, h: u64, pitch: u64, size: u64, words: u64) -> Image {
+    let img = Image.filled(w, h, 0xFFFFFF, 255u8)
+    let row: u64 = 0
+    while (row + 1) * pitch <= h {
+        let y = row * pitch + (pitch - size) / 2
+        let seed: u64 = 11
+        for k in 0..words {
+            paint_digit(mut img, 10 + k * size * 3 / 4, y, size, roll(mut seed, 10))
+        }
+        let x = 10 + (words + 1) * size * 3 / 4
+        paint_digit(mut img, x, y, size, row / 100 % 10)
+        paint_digit(mut img, x + size * 3 / 4, y, size, row / 10 % 10)
+        paint_digit(mut img, x + size * 3 / 2, y, size, row % 10)
+        row = row + 1
+    }
+    img
+}
+
+@timeout(ms: 60000)
+test "numbered lines are not lost when the scroll step changes" {
+    for (pitch, size, words) in [(95u64, 30u64, 12u64), (44, 24, 14), (32, 18, 24), (24, 14, 34)] {
+        let page = numbered_page(500, 3000, pitch, size, words)
+        let frames: Vec<Image> = []
+        for at in [0u64, 50, 290, 530, 580, 1000, 1190, 1240, 1700, 1760, 2200] { frames.push(view_at(page, at, 800, 0, 0, false)?) }
+        let got = stitch_vertical(frames)?
+        assert (pitch, got.h) == (pitch, 3000)
+        assert worst(got, page) == 0
+    }
+}
