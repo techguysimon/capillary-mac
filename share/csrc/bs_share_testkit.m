@@ -3,6 +3,8 @@
 #import <CoreImage/CoreImage.h>
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <arpa/inet.h>
+#import <sys/socket.h>
 
 static int save(CGImageRef img, NSString *path) {
     UTType *type = [path.pathExtension isEqual:@"jpg"] ? UTTypeJPEG : UTTypePNG;
@@ -82,6 +84,24 @@ int64_t bs_share_test_board(const uint8_t *b, size_t bn, uint8_t *out, size_t ca
                                                  [board stringForType:NSPasteboardTypeString] ?: @"", url ? [NSURL URLWithString:url].path.lastPathComponent : @""];
         [board releaseGlobally];
         return bs_share_text(s, out, cap);
+    }
+}
+
+int64_t bs_share_test_listeners(int port, uint8_t *out, size_t cap) {
+    @autoreleasepool {
+        NSMutableArray<NSString *> *found = [NSMutableArray array];
+        for (int fd = 0; fd < getdtablesize(); fd++) {
+            struct sockaddr_storage a = {0}, peer = {0};
+            socklen_t len = sizeof a, n = sizeof peer;
+            if (getsockname(fd, (void *)&a, &len) != 0 || getpeername(fd, (void *)&peer, &n) == 0) continue;
+            char s[INET6_ADDRSTRLEN] = "";
+            struct sockaddr_in *v4 = (void *)&a;
+            struct sockaddr_in6 *v6 = (void *)&a;
+            if (a.ss_family == AF_INET && ntohs(v4->sin_port) == port) inet_ntop(AF_INET, &v4->sin_addr, s, sizeof s);
+            else if (a.ss_family == AF_INET6 && ntohs(v6->sin6_port) == port) inet_ntop(AF_INET6, &v6->sin6_addr, s, sizeof s);
+            if (s[0]) [found addObject:@(s)];
+        }
+        return bs_share_text([found componentsJoinedByString:@" "], out, cap);
     }
 }
 

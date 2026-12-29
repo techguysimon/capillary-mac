@@ -197,12 +197,7 @@ test "local share server" {
         assert raw.contains("application/octet-stream") && raw.contains("attachment;")
 
         // The socket is on the loopback address only.
-        for ip in std.sys.Net.local_addrs()? {
-            if ip.octets()[0] == 127 { continue }
-            let r = try std.sys.Net.connect(std.sys.SocketAddr.v4(ip, port.to_u16()), .None)
-            assert r.is_err()
-            if move r is .Ok(fd) { std.sys.Net.close_quiet(move fd) }
-        }
+        assert listen_state(port) == "127.0.0.1"
 
         assert unshare(dir, link)? && !unshare(dir, link)?
         assert ask(port, "GET /s/$id HTTP/1.1")?.starts_with("HTTP/1.1 404")
