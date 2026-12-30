@@ -6,7 +6,8 @@ Capillary is a macOS menu bar app for screenshots and screen recordings, with an
 them up. It is written in [Blood](https://github.com/anomalyco/blood), with Objective-C and C where
 it talks to macOS.
 
-Today it is a capture app. The agent half of the tagline is a direction: see the [roadmap](#roadmap).
+The agent half of the tagline starts with [capture packets](#capture-packets). See the [roadmap](#roadmap)
+for the rest.
 
 > **Capillary is a fork of [Coagulate](https://github.com/adityadaniel/coagulate) by Daniel Aditya
 > Istyana ([adityadaniel](https://github.com/adityadaniel)).** The app you see here is Daniel's work
@@ -57,6 +58,25 @@ Today it is a capture app. The agent half of the tagline is a direction: see the
 | ![The launcher with nine capture and recording modes](docs/launcher.png) | ![The recording settings with webcam and pointer options](docs/settings.png) |
 
 ![The history with three sample captures and the actions for one of them](docs/history.png)
+
+## Capture packets
+
+A packet is a folder that explains a capture, so that a person or an AI agent can act on it without
+asking what they see. Press **Packet** in the editor (Shift + Command + P), type a note if you want,
+and press Return. Capillary copies the path of the folder, ready to paste to an agent on this Mac. You
+can also drag the folder out, or share it as a zip.
+
+| File | What is in it |
+|---|---|
+| `capture.png` | The finished picture, with your marks and hidden parts |
+| `packet.md` | Your note, the app, the window title, the time, each step number with the text next to it, and the text in the picture |
+| `packet.json` | The same facts for scripts, with positions in pixels |
+
+The original picture is never in a packet, and nothing is uploaded. Capillary reads the finished picture
+before it writes the folder. If something private may still be readable, in the picture or in your note,
+it asks first: you can cover it, or make the packet anyway. Text below a cover, and text it takes for
+private, is replaced with `[left out]` in both text files, also in the window title. You can leave the
+title out.
 
 ## Requirements
 
@@ -130,6 +150,7 @@ Keychain, not in the settings file.
 | `~/Library/Application Support/Capillary` | Settings, history, and the original of each capture |
 | `~/Library/Application Support/Capillary/shared` | Copies uploaded to "This Mac" |
 | `~/Pictures/Capillary` | Pictures and recordings you save, unless you choose another folder |
+| `~/Pictures/Capillary/Packets` | Capture packets, in the same save folder. They stay until you delete them. |
 
 Three things to know:
 
@@ -177,6 +198,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the package rules, events and command
 - The check of a finished picture has the same limit: "none readable" means that text recognition could
   not read it, not that nobody can. It runs after the action, so a warning can come just after a copy or
   an upload. A picture without a blur, a pixelate mark or a solid box is not checked.
+- A packet has the same limit: a name or an address that Capillary does not take for private stays in the
+  text, unless you cover it. It holds one picture, and no web address.
 - If accurate text recognition takes more than 8 seconds, the app switches to a faster, less exact
   method. A tall picture is read in parts, and the limit is for each part.
 - A scrolling capture stops at 120 frames. The windows freeze while a very long one is joined.
@@ -187,7 +210,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the package rules, events and command
 
 These are planned. None of them is built.
 
-- **Structured capture packets.**
+- **Capture packets with more than one picture**, and with the web address of the page.
 - **Capture recipes.**
 - **Searchable local archive.** The history already has a basic search by name, app, type, date, link,
   and any text you have copied out of a picture. It covers only the captures still in the history, and

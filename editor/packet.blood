@@ -1,0 +1,130 @@
+namespace editor
+
+@derive(Eq, Show)
+pub enum PacketStage {
+    Write
+    Working
+    Held { spots: u64, note: bool, failed: bool }
+    Ready { path: str, copied: bool, quick: bool }
+}
+
+priv struct PacketPane {
+    open: bool = false
+    note: ui.TextField = ui.TextField {}
+    title: bool = true
+    stage: PacketStage = .Write
+    revision: u64 = 0
+}
+
+pub fn packet_working(mut s: State) { set_stage(mut s, .Working) }
+
+pub fn packet_held(mut s: State, spots: [annotate.Rect], note: bool, failed: bool) {
+    set_stage(mut s, .Held { spots: spots.len(), note, failed })
+    if spots.is_empty() { return }
+    s.check = .Some(Check { revision: s.doc.revision, hidden: 0, seen: s.doc.covers(), readable: [r for r in spots] })
+}
+
+pub fn packet_ready(mut s: State, path: str, copied: bool, quick: bool) {
+    set_stage(mut s, .Ready { path: path.clone(), copied, quick })
+}
+
+pub fn packet_stopped(mut s: State, why: str) {
+    set_stage(mut s, .Write)
+    notify(mut s, why, .Bad)
+}
+
+pub fn packet_path(s: State) -> str { if s.packet.stage is .Ready { path, .. } { path.clone() } else { "" } }
+
+priv fn set_stage(mut s: State, stage: PacketStage) {
+    s.packet.stage = stage.clone()
+    s.packet.revision = s.doc.revision
+}
+
+priv fn State.packet_stage(s: State) -> PacketStage {
+    if s.packet.revision != s.doc.revision && s.packet.stage is .Held { .. } | .Ready { .. } { return .Write }
+    s.packet.stage.clone()
+}
+
+priv fn open_packet(mut s: State, field: ui.Id, mut cmds: ui.Cmds<Msg>) {
+    if !s.ready() { return }
+    pick(mut s, .Select)
+    s.doc.clear_selection()
+    s.packet.open = true
+    cmds.focus(field)
+}
+
+priv fn ask_packet(mut s: State, anyway: bool) {
+    if s.packet_stage() is .Working { return }
+    settle(mut s)
+    s.requests.push(.Packet { note: s.packet.note.value.clone(), title: s.packet.title, anyway })
+}
+
+priv fn packet_field(root: ui.Id) -> ui.Id { root.child("mid").child("panel").child("packet").child("note") }
+
+priv fn note_text(mut v: ui.View<Msg>, key: str, text: str, color: u32) {
+    let st = v.style(ui.Style { font: ui.Font { line_height: 16.0, ..font(12.0, ui.FACE_REGULAR) }, color: .Some(rgb(color)) })
+    v.text_box(key, text, .Fill, .Hug, st)
+}
+
+priv fn packet_panel(s: State, mut v: ui.View<Msg>) {
+    let stage = s.packet_stage()
+    v.col("packet", ui.Box { gap: 12.0 }) { mut v =>
+        v.text("t", "Capture packet", v.style(text_style(14.0, ui.FACE_SEMIBOLD, C_TEXT)))
+        note_text(mut v, "h", "A folder with this picture, your note and the text in it. Give it to a person or an AI agent.", C_DIM)
+        let fs = v.style(ui.Style {
+            radius: 6.0, bg: .Some(rgb(0x111112)), border_w: 1.0, border: .Some(rgb(0x3A3A3F))
+            pad: ui.Insets.xy(9.0, 5.0), font: font(12.5, ui.FACE_REGULAR), color: .Some(rgb(C_TEXT)), caret_ink: .Some(rgb(C_ACCENT_HI))
+        })
+        caption(mut v, "ask", "What should they know? (optional)")
+        if stage is .Working { note_text(mut v, "kept", s.packet.note.value, C_TEXT) }
+        else {
+            v.text_field("note", "Note for the packet", s.packet.note, ui.FieldSpec { h: fixed(30.0), font: .Some(font(12.5, ui.FACE_REGULAR)), style: fs }) { move change => .PacketNote(move change) }
+            v.on_key(.Enter, ui.Mods {}, .PacketGo)
+            v.on_key(.Escape, ui.Mods {}, .PacketClose)
+        }
+        if !s.title.is_empty() {
+            switch_row(mut v, "title", "Include the window title", s.packet.title, .PacketTitle(!s.packet.title))
+            if s.packet.title { note_text(mut v, "shown", s.title, C_DIM) }
+        }
+        match stage {
+            .Write => push_button(mut v, "go", "", "Make packet", .Strong, .Fill, .PacketGo)
+            .Working => note_text(mut v, "work", "Checking the finished picture…", C_DIM)
+            .Held { spots, note, failed } => {
+                if failed { note_text(mut v, "failed", "The picture could not be checked. Look at it yourself.", C_WARN) }
+                if spots > 0 { note_text(mut v, "spots", "${readable_text(spots)} in the picture. The text files leave private parts out.", C_WARN) }
+                if note { note_text(mut v, "private", "Your note may contain private text.", C_WARN) }
+                if spots > 0 { push_button(mut v, "cover", "", "Cover and make packet", .Strong, .Fill, .PacketCover) }
+                push_button(mut v, "anyway", "", "Make it anyway", .Quiet, .Fill, .PacketAnyway)
+            }
+            .Ready { copied, quick, .. } => {
+                note_text(mut v, "done", if copied { "Packet ready. The folder path is copied, so you can paste it to an agent." } else { "Packet ready. The path was not copied." }, C_TEXT)
+                if quick { note_text(mut v, "quick", "Quick check only. Look at the picture yourself.", C_WARN) }
+                packet_chip(mut v)
+                push_button(mut v, "path", "doc.on.doc", "Copy the path", .Quiet, .Fill, .PacketPath)
+                push_button(mut v, "zip", "square.and.arrow.up", "Share as zip", .Quiet, .Fill, .PacketZip)
+                push_button(mut v, "find", "folder", "Show in Finder", .Quiet, .Fill, .PacketReveal)
+            }
+        }
+        push_button(mut v, "close", "", "Close", .Quiet, .Fill, .PacketClose)
+    }
+}
+
+priv fn packet_chip(mut v: ui.View<Msg>) {
+    v.stack("drag", ui.Box { w: .Fill, h: fixed(30.0) }) { mut v =>
+        let st = v.style(ui.Style {
+            radius: 8.0, border_w: 1.0, border: .Some(rgb(0x45454B)), font: font(0.1, 0), color: .Some(ui.Color.clear())
+            bg: .Some(ui.Color.clear()), hover_bg: .Some(rgba(C_TEXT, 0.06)), pressed_bg: .Some(rgba(C_TEXT, 0.12))
+        })
+        v.button_box("hit", "Drag the folder out", .Fill, .Fill, st, .DragHint)
+        v.on_drag { ev =>
+            if ev.kind is .Move && !(ev.dx == 0.0 && ev.dy == 0.0) { .Some(.PacketDrag { dx: (ev.x - ev.start_x).to_f64(), dy: (ev.y - ev.start_y).to_f64() }) }
+            else if ev.kind is .End | .Cancel { .Some(.DragDone) }
+            else { .None }
+        }
+        v.row("ink", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, gap: 5.0 }) { mut v =>
+            v.decorative()
+            v.system_symbol("glyph", "hand.draw", 17.0, 13.0, 1, .Color { color: rgba(C_TEXT, 0.86) })
+            v.text("t", "Drag the folder out", v.style(text_style(12.5, ui.FACE_MEDIUM, C_TEXT)))
+        }
+    }
+}

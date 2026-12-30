@@ -102,16 +102,18 @@ pub fn sharing_event(e: native.Event, mut s: State, mut c: Core) needs { Mac, Sh
         }
         "ocr.detail" => {
             let found = share.parse_boxes(e.payload)
+            if packet_read(found, mut c) { return }
             if take_check(found.path, mut c) is .Some(q) { finish_check(q, .Some(found), mut s, mut c) }
             else { source_read(found, mut s, mut c) }
         }
         "ocr.error" => {
             if take_check(f[0], mut c) is .Some(q) { finish_check(q, .None, mut s, mut c); return }
-            drop_scratch(f[0], mut c)
+            let packing = packet_unread(f[0], mut c)
+            if !packing { drop_scratch(f[0], mut c) }
             let asked = s.editors.any { w => w.state.path == f[0] && w.hiding }
             for w in mut s.editors { if w.state.path == f[0] && w.hiding { w.hiding = false; editor.set_busy(mut w.state, "") } }
             let checking = c.checks.any { q => q.source == f[0] }
-            if !asked && checking { return }
+            if !asked && (checking || packing) { return }
             say(mut s, if f.len() > 1 { f[1].clone() } else { "The text was not read." })
         }
         "upload.progress" => if f.len() > 1 { s.progress = "Uploading: ${f[1]}%" }
@@ -242,7 +244,7 @@ fn answer(r: Result<(), share.ShareError>, good: str, ix: u64, mut s: State) {
 }
 
 fn serve(r: editor.Request, ix: u64, id: u64, mut s: State, mut c: Core) needs { Mac, Sharing, std.sys.Fs, std.sys.Clock, std.sys.Env } {
-    let leaves = match r { .Share { .. } | .Upload | .Drag => true, _ => false }
+    let leaves = match r { .Share { .. } | .Upload | .Drag | .Packet { .. } => true, _ => false }
     if leaves && s.editors[ix].state.is_exposed() {
         editor.notify(mut s.editors[ix].state, "The cover is off, so private parts are visible. Turn the marks on first.", .Bad)
         return
@@ -270,5 +272,7 @@ fn serve(r: editor.Request, ix: u64, id: u64, mut s: State, mut c: Core) needs {
         .Pin => if export_editor(ix, mut s, mut c) is .Some(p) { pin_picture(p, mut s); start_check(ix, p, "", true, mut s, mut c) }
         .Upload => if export_editor(ix, mut s, mut c) is .Some(p) { upload_file(p, mut s, c); start_check(ix, p, "", true, mut s, mut c) }
         .Check => check_now(ix, mut s, mut c)
+        .Packet { note, title, anyway } => if anyway { make_anyway(ix, note, title, mut s, mut c) } else { start_packet(ix, note, title, mut s, mut c) }
+        .PacketPath | .PacketZip { .. } | .PacketDrag | .PacketReveal => hand_over(r, ix, mut s)
     }
 }

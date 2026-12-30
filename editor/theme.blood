@@ -17,7 +17,7 @@ priv const PANEL_W: f32 = 236.0
 priv const STATUS_H: f32 = 30.0
 priv const TIP_W: f32 = 240.0
 /// From the right side of the window to the center of the share button.
-priv const SHARE_RIGHT: f32 = 274.0
+priv const SHARE_RIGHT: f32 = 360.0
 
 priv fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
 priv fn rgba(c: u32, a: f32) -> ui.Color { ui.Color.from_rgb(c, a) }

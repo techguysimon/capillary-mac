@@ -11,6 +11,7 @@ pub struct Core {
     pub history: shell.History
     /// The app in front when the capture started, for the file name and the history.
     pub front: str = ""
+    pub title: str = ""
     pub next_editor: u64 = 1
     /// The history id and the file of the last capture.
     pub last: str = ""
@@ -24,6 +25,7 @@ pub struct Core {
     /// Pictures that only text recognition uses. They are deleted after it.
     pub scratch: Vec<str> = []
     pub checks: Vec<PictureCheck> = []
+    pub packets: Vec<PacketJob> = []
     pub quit: bool = false
 }
 
@@ -65,7 +67,8 @@ fn start_capture(command: str, mut s: State, mut c: Core) needs { Mac, std.sys.F
         return
     }
     c.front = ""
-    for w in capture.windows() { if !w.own && w.layer == 0 && c.front.is_empty() { c.front = w.app.clone() } }
+    c.title = ""
+    for w in capture.windows() { if !w.own && w.layer == 0 && c.front.is_empty() { c.front = w.app.clone(); c.title = w.title.clone() } }
     let is_scroll = mode == .Scroll
     let path = temp_path(c, if is_scroll { "frames" } else { "png" }) catch { std.sys.IoError { .. } => {
         say(mut s, "The capture folder cannot be used.")
@@ -165,6 +168,7 @@ pub fn open_entry(e: shell.Entry, mut s: State, mut c: Core) needs { shell.Mac, 
     for w in s.editors { if w.entry == e.id { shell.activate(); return } }
     let opened = editor.open(e.path)
     opened.solid = s.settings.solid_cover
+    opened.title = share.without_sensitive(e.title)
     s.editors.push(EditorWindow { id: c.next_editor, entry: e.id.clone(), state: move opened })
     c.next_editor += 1
     shell.activate()
@@ -173,7 +177,7 @@ pub fn open_entry(e: shell.Entry, mut s: State, mut c: Core) needs { shell.Mac, 
 /// Puts a file in the history and does the actions that the settings select.
 pub fn accept(path: str, kind: shell.MediaKind, mode: str, w: u64, h: u64, duration_ms: u64, mut s: State, mut c: Core)
     needs { Mac, Sharing, std.sys.Fs, std.sys.Clock, std.sys.Env } fails { std.sys.IoError } {
-    let id = c.history.add(shell.Entry { path: path.clone(), kind, mode: mode.clone(), app: c.front.clone(), time_ms: shell.now_ms(), w, h, duration_ms })?
+    let id = c.history.add(shell.Entry { path: path.clone(), kind, mode: mode.clone(), app: c.front.clone(), title: if kind == .Image { c.title.clone() } else { "" }, time_ms: shell.now_ms(), w, h, duration_ms })?
     c.last = id.clone()
     let thumb = c.history.thumb_path(id)
     std.sys.Fs.make_dir_all(c.history.thumbs_dir())?
@@ -295,6 +299,7 @@ fn finish_capture(d: capture.Done, mut s: State, mut c: Core) needs { Mac, Shari
     }
     if d.mode == "ocr" { c.scratch.push(d.path.clone()); read_text(d.path, mut s); return }
     let size = raster.size(d.path) catch { e => { say(mut s, e.message()); return } }
+    note_place(d, mut c)
     keep(d.path, .Image, d.mode, size.w, size.h, 0, mut s, mut c)
 }
 

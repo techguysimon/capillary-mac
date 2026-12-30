@@ -44,6 +44,17 @@ pub enum Msg {
     Ask(Ask)
     Solid(bool)
     CoverSpots
+    PacketOpen { field: ui.Id }
+    PacketClose
+    PacketNote(ui.FieldChange)
+    PacketTitle(bool)
+    PacketGo
+    PacketAnyway
+    PacketCover
+    PacketPath
+    PacketZip
+    PacketReveal
+    PacketDrag { dx: f64, dy: f64 }
     /// The host can send this to show a message.
     Note { text: str, tone: Tone }
     NoteOff(u64)
@@ -177,7 +188,24 @@ pub fn update(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .DragDone => { s.drag_sent = false }
         .Ask(what) => ask(mut s, what)
         .Solid(on) => { s.solid = on }
-        .CoverSpots => { settle(mut s); cover_spots(mut s) }
+        .CoverSpots => { settle(mut s); if cover_spots(mut s) { s.requests.push(.Check) } }
+        .PacketOpen { field } => open_packet(mut s, field, mut cmds)
+        .PacketClose => { s.packet.open = false }
+        .PacketNote(change) => {
+            let before = s.packet.note.value.clone()
+            let _ = s.packet.note.apply_change(change)
+            if s.packet.note.value != before && !(s.packet.stage is .Working) { s.packet.stage = .Write }
+        }
+        .PacketTitle(on) => { s.packet.title = on; if s.packet.stage is .Ready { .. } { s.packet.stage = .Write } }
+        .PacketGo => ask_packet(mut s, false)
+        .PacketAnyway => ask_packet(mut s, true)
+        .PacketCover => { settle(mut s); let _ = cover_spots(mut s); ask_packet(mut s, false) }
+        .PacketPath => s.requests.push(.PacketPath)
+        .PacketZip => { let (x, y) = share_point(s); s.requests.push(.PacketZip { x, y }) }
+        .PacketReveal => s.requests.push(.PacketReveal)
+        .PacketDrag { dx, dy } => {
+            if !s.drag_sent && dx * dx + dy * dy > 16.0 { s.drag_sent = true; s.requests.push(.PacketDrag) }
+        }
         .Note { text, tone } => notify(mut s, text, tone)
         .NoteOff(id) => { if s.note is .Some(n) { if n.id == id { s.note = .None } } }
     }
@@ -207,7 +235,10 @@ priv fn pick(mut s: State, tool: annotate.Tool) {
     if !(tool is .Select) { s.doc.clear_selection() }
     s.hover = .None
     s.tool = tool
+    s.packet.open = false
 }
+
+priv fn share_point(s: State) -> (f64, f64) { (s.canvas.w + (RAIL_W + PANEL_W - SHARE_RIGHT).to_f64(), (TOP_H - 8.0).to_f64()) }
 
 priv fn leave_crop(mut s: State) {
     s.doc.cancel()
@@ -283,7 +314,7 @@ priv fn ask(mut s: State, what: Ask) {
         .Copy => .Copy
         .Save => .Save { source: s.path.clone() }
         .SaveAs => .SaveAs { name: stem(s.name) }
-        .Share => .Share { x: s.canvas.w + (RAIL_W + PANEL_W - SHARE_RIGHT).to_f64(), y: (TOP_H - 8.0).to_f64() }
+        .Share => { let (x, y) = share_point(s); .Share { x, y } }
         .Pin => .Pin
         .Upload => .Upload
         .Ocr => .Ocr { source: s.path.clone() }

@@ -1,0 +1,93 @@
+namespace share
+
+pub struct TextLine { pub text: str, pub rect: Rect }
+
+pub fn left_out() -> str { "[left out]" }
+
+pub fn packet_spots(source: [OcrBox], shown: [OcrBox], covers: [Rect], labels: [Rect], view: Rect) -> Vec<Rect> {
+    let spots = prove(source, shown, covers, labels, view).readable
+    for f in find_sensitive(shown) {
+        let r = in_picture(f.rect, view)
+        let known = spots.any { s => part_in(r, s) >= 0.5 }
+        if !known { spots.push(r) }
+    }
+    spots
+}
+
+pub fn open_text(shown: [OcrBox], closed: [Rect], badges: [Rect], view: Rect) -> Vec<TextLine> {
+    let out: Vec<TextLine> = []
+    for b in shown {
+        let least = if b.spans.is_empty() { 0.0 } else { 0.25 }
+        let text = ""
+        let rect = Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+        let gap = false
+        for w in words_of([b.clone()]) {
+            let r = in_picture(w.rect, view)
+            let own = badges.any { a => part_in(r, a) >= 0.5 }
+            if own { continue }
+            rect = joined(rect, r)
+            let hide = closed.any { c => part_in(r, c) > least || part_in(c, r) >= 0.5 }
+            if hide && gap { continue }
+            if !text.is_empty() { text.push(" ") }
+            text.push(if hide { left_out() } else { w.text.clone() })
+            gap = hide
+        }
+        if !text.is_empty() { out.push(TextLine { text: without_sensitive(text), rect }) }
+    }
+    out
+}
+
+pub fn without_sensitive(text: str) -> str {
+    let found = scan_text(text)
+    found.sort_by { (a: Match, b: Match) -> Ordering => a.start.cmp(b.start) }
+    let out = ""
+    let at: u64 = 0
+    for m in found {
+        if m.start >= at { out.push(text[at..m.start]); out.push(left_out()) }
+        at = std.num.max(at, m.end)
+    }
+    out.push(text[at..text.len()])
+    out
+}
+
+pub fn covered_words(source: [OcrBox], covers: [Rect], distinct: bool) -> Vec<str> {
+    let out: Vec<str> = []
+    for w in words_of(source) {
+        let inside = covers.any { c => part_in(w.rect, c) >= 0.5 }
+        let text = std.text.lower(core_text(w.text))
+        if !inside || std.text.char_count(text) < 4 { continue }
+        if !distinct || is_distinct(text) { out.push(text) }
+    }
+    out
+}
+
+pub fn without_words(text: str, words: [str]) -> str {
+    let out: Vec<str> = []
+    for part in text.split(" ") {
+        let low = std.text.lower(core_text(part))
+        let hide = words.any { w => low == w || (w.len() >= 6 && low.contains(w)) }
+        out.push(if hide { left_out() } else { part.clone() })
+    }
+    std.text.join(out, " ")
+}
+
+pub fn text_near(lines: [TextLine], at: Rect) -> str {
+    let best = at.w * 3.0
+    let text = ""
+    for l in lines {
+        let r = l.rect
+        let dx = std.f64.max(std.f64.max(r.x - (at.x + at.w), at.x - (r.x + r.w)), 0.0)
+        let dy = std.f64.max(std.f64.max(r.y - (at.y + at.h), at.y - (r.y + r.h)), 0.0)
+        let far = dx + dy * 2.0
+        if far < best { best = far; text = l.text.clone() }
+    }
+    text
+}
+
+pub fn archive(folder: str, out: str) needs { Native } fails { ShareError } {
+    check_path("archive", folder)?
+    check_path("archive", out)?
+    let _ = checked("archive", Native.archive(folder, out))?
+}
+
+priv fn in_picture(r: Rect, view: Rect) -> Rect { Rect { x: r.x + view.x, y: r.y + view.y, ..r } }
