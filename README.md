@@ -76,7 +76,8 @@ The original picture is never in a packet, and nothing is uploaded. Capillary re
 before it writes the folder. If something private may still be readable, in the picture or in your note,
 it asks first: you can cover it, or make the packet anyway. Text below a cover, and text it takes for
 private, is replaced with `[left out]` in both text files, also in the window title. You can leave the
-title out.
+title out. Your note is checked in the same way, but a plain word or name from below a cover stays in it
+if you type it.
 
 ## Requirements
 

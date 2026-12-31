@@ -92,7 +92,7 @@ priv fn packet_panel(s: State, mut v: ui.View<Msg>) {
             .Held { spots, note, failed } => {
                 if failed { note_text(mut v, "failed", "The picture could not be checked. Look at it yourself.", C_WARN) }
                 if spots > 0 { note_text(mut v, "spots", "${readable_text(spots)} in the picture. The text files leave private parts out.", C_WARN) }
-                if note { note_text(mut v, "private", "Your note may contain private text.", C_WARN) }
+                if note { note_text(mut v, "private", "Your note may contain private text. The text files leave that part out.", C_WARN) }
                 if spots > 0 { push_button(mut v, "cover", "", "Cover and make packet", .Strong, .Fill, .PacketCover) }
                 push_button(mut v, "anyway", "", "Make it anyway", .Quiet, .Fill, .PacketAnyway)
             }
