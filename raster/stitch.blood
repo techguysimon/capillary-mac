@@ -10,7 +10,6 @@ priv const DETAIL: i32 = 16
 priv const CLOSE: i32 = 56
 priv const STEP: i32 = 72
 priv const EXACT: f64 = 0.998
-/// A page repeats when its rows agree this well with a copy of themselves at some shift.
 priv const REPEAT: f64 = 0.85
 
 /// What the matcher keeps from a frame: brightness for each pixel, and averages for each bin and row
@@ -56,7 +55,6 @@ priv fn row_detail(l: Look, y: u64) -> bool {
     false
 }
 
-/// True when one of the given bins of row `y` has a clear change from the row above.
 priv fn row_detail_in(l: Look, y: u64, bins: [u64]) -> bool {
     for b in bins { if detail(l, y, b) { return true } }
     false
@@ -126,8 +124,6 @@ priv fn shift_of(a: Look, b: Look, hint: Option<u64>) -> (Shift, u64, u64) {
         // A change so small that no bin shows it: a caret or a pointer.
         return (.Still, top, fixed.1)
     }
-    // Only rows with detail in a live bin can tell about the move. Keeping the others out of the
-    // list makes the sampling step smaller, so a few telling rows are not skipped.
     let rows = [y for y in fixed.2 + 1..end if row_detail_in(b, y, live.view_of())]
     if rows.is_empty() { return (.Lost, top, fixed.1) }
     let least = std.num.max((end - top) / 12, 12)
@@ -209,8 +205,6 @@ priv fn doubtful(a: Look, b: Look, fit: [Candidate], live: [u64], from_row: u64,
     for c in fit {
         if c.d == d && c.agree >= EXACT {
             if live.len() * 2 >= BINS { return false }
-            // With few live columns, a shift can agree on all of them by chance on a page that
-            // repeats. Then also check all columns before the join is taken as exact.
             let all = [c for c in 0..BINS]
             if exact_score(a, b, from_row, end, all.view_of(), d).1 >= EXACT { return false }
         }
@@ -225,13 +219,11 @@ priv fn repeats(a: Look, from_row: u64, end: u64) -> bool {
         while rows.len() > 0 && rows[rows.len() - 1] + d >= end { let _ = rows.try_pop() }
         if rows.len() < 6 { return false }
         let r = rough_score(a, a, rows.view_of(), all.view_of(), d)
-        // Random rows of text can agree a little by chance, so ask for a near full match.
         if r.0 > 0.0 && r.2 >= REPEAT { return true }
     }
     false
 }
 
-/// Raises `v` to the power of 2^`squarings` by repeated squaring. `sharpen(v, 8)` is `v^256`.
 priv fn sharpen(v: f64, squarings: u64) -> f64 {
     let out = v
     for _ in 0..squarings { out = out * out }
@@ -249,8 +241,7 @@ priv fn keep_best(mut best: Vec<Candidate>, c: Candidate) {
     if best[low].score < c.score { best[low] = c }
 }
 
-/// Evidence from the row signatures: details that agree, minus details that do not. Also gives the
-/// part of the details that agree.
+/// Evidence from the row signatures: details that agree, minus details that do not.
 priv fn rough_score(a: Look, b: Look, rows: [u64], live: [u64], d: u64) -> (f64, f64, f64) {
     let step = std.num.max(rows.len() / 90, 1)
     let ab = a.bins.view_of()
@@ -435,7 +426,6 @@ pub fn stitch_files(paths: [str], out: str) -> Joined needs { Native } fails { E
     for p in paths {
         let step = try { let img = load(p)?; s.push(img)? }
         if step is .Err(e) {
-            // One frame is not a joined picture. Two or more are, even when they did not move.
             if used <= 1 { fail e }
             problem = .Some(e)
             break

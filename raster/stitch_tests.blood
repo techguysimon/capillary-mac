@@ -228,7 +228,6 @@ test "an interrupted scroll keeps the page up to the interruption" {
         assert (torn.used, torn.size.h) == (3, 960)
         assert torn.problem.is_some()
 
-        // Two equal frames, then a picture that cannot be read: the join keeps the two frames.
         save_png(view_at(page, 0, 800, 0, 0, false)?, paths[0])?
         save_png(view_at(page, 0, 800, 0, 0, false)?, paths[1])?
         std.sys.Fs.write(paths[2], std.bytes.of_str("not a picture"))?
@@ -257,7 +256,6 @@ test "a jump past the common part of similar rows is reported" {
 test "a doubtful jump on a page of similar rows is not guessed" {
     let page = numbered_page(500, 3000, 60, 22, 16)
     let a = view_at(page, 200, 800, 0, 0, false)?
-    // The live columns agree at more than one place, so the join must be 600 or stop.
     match find_shift(a, view_at(page, 800, 800, 0, 0, false)?) {
         .Lost => {}
         .Moved { rows } => assert rows == 600
