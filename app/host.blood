@@ -32,8 +32,10 @@ pub struct Core {
 pub fn say(mut s: State, text: str) needs { shell.Mac } { say_more(mut s, text, "") }
 
 fn say_more(mut s: State, text: str, more: str) needs { shell.Mac } {
-    s.notice = if more.is_empty() { text.clone() } else { "$text $more" }
-    let _ = try shell.toast(product_name(), text, reading_ms(text))
+    let shown = if more.is_empty() { text.clone() } else { "$text $more" }
+    let ms = reading_ms(shown)
+    s.notice = shown
+    let _ = try shell.toast(product_name(), text, ms)
 }
 
 /// A new path for our own copy of a capture, such as `Capture 2026-12-26 19.04.09.png`.
@@ -304,7 +306,7 @@ fn finish_capture(d: capture.Done, mut s: State, mut c: Core) needs { Mac, Shari
 }
 
 fn partial_text(used: u64, all: u64) -> str {
-    "The page is not complete. The capture stops after picture ${used} of ${all}, because the next one did not fit."
+    "The page is not complete. The capture stops after picture ${used} of ${all}, because the next picture could not be joined."
 }
 
 fn finish_scroll(frames: capture.Frames, mut s: State, mut c: Core) needs { Mac, Sharing, std.sys.Fs, std.sys.Clock, std.sys.Env } {

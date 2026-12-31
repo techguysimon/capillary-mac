@@ -227,6 +227,13 @@ test "an interrupted scroll keeps the page up to the interruption" {
         let torn = stitch_files(paths[0..4], "$t/torn.png")?
         assert (torn.used, torn.size.h) == (3, 960)
         assert torn.problem.is_some()
+
+        save_png(view_at(page, 0, 800, 0, 0, false)?, paths[0])?
+        save_png(view_at(page, 0, 800, 0, 0, false)?, paths[1])?
+        std.sys.Fs.write(paths[2], std.bytes.of_str("not a picture"))?
+        let still = stitch_files(paths[0..3], "$t/still.png")?
+        assert (still.used, still.size.h) == (2, 800)
+        assert still.problem.is_some()
         std.sys.Fs.remove_tree(t)?
     }
 }
@@ -242,6 +249,17 @@ test "a jump past the common part of similar rows is reported" {
         for jump in [37u64, 342, 503] {
             assert find_shift(a, view_at(page, 200 + jump, 800, 0, 0, false)?) == .Moved { rows: jump }
         }
+    }
+}
+
+@timeout(ms: 60000)
+test "a doubtful jump on a page of similar rows is not guessed" {
+    let page = numbered_page(500, 3000, 60, 22, 16)
+    let a = view_at(page, 200, 800, 0, 0, false)?
+    match find_shift(a, view_at(page, 800, 800, 0, 0, false)?) {
+        .Lost => {}
+        .Moved { rows } => assert rows == 600
+        .Still => assert false
     }
 }
 
