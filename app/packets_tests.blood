@@ -77,3 +77,32 @@ test "a packet without a check says so and gives no title from below a cover" {
     let text = packet_text(p, "")
     assert text.starts_with("# Screen capture\n") && text.contains("The text was not read.")
 }
+
+test "private text in a note is in no text file of a packet" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("cap-note")?
+        defer std.r#test.TempDir.close(move t)?
+        let picture = t.join("picture.png")?
+        std.sys.Fs.write(picture, std.bytes.of_str("picture"))?
+        let doc = annotate.Document.new(400.0, 200.0)
+        assert doc.add_covers([annotate.Rect { x: 0.0, y: 0.0, w: 200.0, h: 40.0 }], true) == 1
+        let covers = [shared_rect(r) for r in doc.covers()]
+        let read = share.OcrResult { path: "", boxes: [share.OcrBox { rect: share.Rect { x: 10.0, y: 5.0, w: 120.0, h: 20.0 }, text: "ORDER-7741" }] }
+        let shown = share.OcrResult { path: "", boxes: [] }
+        let plain = "The total is wrong"
+        assert open_note(plain, .Some(read.clone()), covers) == plain
+        let note = "Mail jane.doe@example.com about ORDER-7741 today"
+        for failed in [false, true] {
+            let seen: Option<share.OcrResult> = if failed { .None } else { .Some(read.clone()) }
+            let q = PacketJob { editor: 1, revision: 0, path: "", source: "", note: note.clone(), title: true, shown: if failed { .None } else { .Some(shown.clone()) }, failed, held: true }
+            let p = packet_of(q, shell.Entry { app: "Browser" }, doc, seen)
+            let made = save_packet(p, "", picture, t.join("Packets")?, "note")?
+            for f in ["packet.json", "packet.md"] {
+                let text = std.sys.Fs.read_text(std.path.join(made, f))?
+                assert text.contains("Mail [left out] about") && text.contains("today")
+                assert !text.contains("jane") && !text.contains("example.com")
+                assert failed || !text.contains("7741")
+            }
+        }
+    }
+}
