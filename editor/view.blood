@@ -11,7 +11,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
     }
     let bg = v.style(ui.Style { bg: .Some(rgb(C_PANEL)) })
     v.col("editor", ui.Box { h: .Fill, style: bg }) { mut v =>
-        top_bar(s, mut v)
+        top_bar(s, mut v, packet_field(v.scope_id()))
         hairline(mut v, "l1")
         v.row("mid", ui.Box { h: .Fill }) { mut v =>
             rail(s, mut v)
@@ -31,7 +31,7 @@ priv fn short_name(name: str) -> str {
     "${name[0..head]}…${name[tail..]}"
 }
 
-priv fn top_bar(s: State, mut v: ui.View<Msg>) {
+priv fn top_bar(s: State, mut v: ui.View<Msg>, field: ui.Id) {
     let live = s.ready()
     v.row("top", ui.Box { h: fixed(TOP_H - 1.0), align: .Center, gap: 2.0, pad: ui.Insets { left: 88.0, right: 12.0 } }) { mut v =>
         v.row("name", ui.Box { align: .Center }) { mut v =>
@@ -57,6 +57,8 @@ priv fn top_bar(s: State, mut v: ui.View<Msg>) {
         if live {
             push_button(mut v, "copy", "doc.on.doc", "Copy", .Quiet, .Hug, .Ask(.Copy))
             v.spacer("g7", fixed(4.0), fixed(1.0))
+            push_button(mut v, "packet", "shippingbox", "Packet", .Quiet, .Hug, .PacketOpen { field })
+            v.spacer("g8", fixed(4.0), fixed(1.0))
             push_button(mut v, "save", "", "Save", .Strong, .Hug, .Ask(.Save))
         }
     }
@@ -128,6 +130,7 @@ priv fn panel(s: State, mut v: ui.View<Msg>) {
     let st = v.style(ui.Style { bg: .Some(rgb(C_PANEL)) })
     v.col("panel", ui.Box { w: fixed(PANEL_W), h: .Fill, gap: 14.0, pad: ui.Insets { left: 16.0, right: 16.0, top: 16.0, bottom: 12.0 }, style: st }) { mut v =>
         if !s.ready() { return }
+        if s.packet.open { packet_panel(s, mut v); return }
         let t = s.shown_tool()
         let look = s.shown_style()
         let info = info_of(t)
@@ -261,6 +264,7 @@ priv fn keys(s: State, mut v: ui.View<Msg>, size: CanvasSize) {
     v.key(.Char { ch: 'c' }, cmd(), .Ask(.Copy))
     v.key(.Char { ch: 's' }, cmd(), .Ask(.Save))
     v.key(.Char { ch: 's' }, cmd_shift(), .Ask(.SaveAs))
+    v.key(.Char { ch: 'p' }, cmd_shift(), .PacketOpen { field: packet_field(v.scope_id()) })
     v.key(.Char { ch: 'a' }, cmd(), .SelectAll)
     v.key(.Char { ch: 'd' }, cmd(), .Duplicate)
     v.key(.Backspace, ui.Mods {}, .Delete)

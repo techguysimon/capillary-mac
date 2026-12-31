@@ -1,0 +1,69 @@
+namespace share
+
+priv fn line(x: f64, y: f64, text: str) -> OcrBox {
+    let spans: Vec<Span> = [Span { start: i, end: i + 1, rect: Rect { x: x + i.to_f64() * 10.0, y, w: 10.0, h: 20.0 } } for i in 0..text.len()]
+    OcrBox { rect: Rect { x, y, w: text.len().to_f64() * 10.0, h: 20.0 }, text: text.clone(), spans }
+}
+priv fn page() -> Rect { Rect { x: 0.0, y: 0.0, w: 1000.0, h: 1000.0 } }
+
+test "covered text and secrets stay out of the packet text" {
+    let boxes = [line(0.0, 0.0, "Owner Marigold Finch here"), line(0.0, 100.0, "Mail jane.doe@example.com now")]
+    let name = Rect { x: 60.0, y: 0.0, w: 140.0, h: 20.0 }
+    let got = open_text(boxes, [name], [], page())
+    assert got.len() == 2
+    assert got[0].text == "Owner [left out] here"
+    assert got[1].text == "Mail [left out] now"
+    let bare = OcrBox { spans: [], ..line(0.0, 0.0, "Owner Marigold Finch") }
+    assert open_text([bare], [name], [], page())[0].text == "[left out]"
+}
+
+test "a crop moves the text to its place in the picture" {
+    let view = Rect { x: 300.0, y: 200.0, w: 400.0, h: 400.0 }
+    let closed = Rect { x: 300.0, y: 200.0, w: 60.0, h: 20.0 }
+    let got = open_text([line(0.0, 0.0, "Secret plan")], [closed], [], view)
+    assert got[0].text == "[left out] plan"
+    assert got[0].rect.y > 190.0 && got[0].rect.y < 201.0
+}
+
+test "a visible secret is found without any cover" {
+    let boxes = [line(0.0, 0.0, "Mail jane.doe@example.com now")]
+    assert packet_spots(boxes, boxes, [], [], page()).len() == 1
+    assert packet_spots([], boxes, [], [], page()).len() == 1
+    let plain = [line(0.0, 0.0, "Total is wrong")]
+    assert packet_spots(plain, plain, [], [], page()).is_empty()
+}
+
+test "words under a cover leave the window title" {
+    let source = [line(0.0, 0.0, "Owner Marigold Finch 88412")]
+    let covers = [Rect { x: 58.0, y: 0.0, w: 300.0, h: 20.0 }]
+    let all = covered_words(source, covers, false)
+    assert all == ["marigold", "finch", "88412"]
+    assert covered_words(source, covers, true) == ["88412"]
+    assert without_words("Inbox - MARIGOLD (Finch) - Mail", all) == "Inbox - [left out] [left out] - Mail"
+    assert without_words("Checkout", all) == "Checkout"
+}
+
+test "a step gets the nearest text, but not its own number" {
+    let badge = Rect { x: 100.0, y: 100.0, w: 30.0, h: 30.0 }
+    let lines = open_text([line(110.0, 105.0, "1"), line(140.0, 105.0, "Apply coupon"), line(100.0, 160.0, "Total")], [], [badge], page())
+    assert lines.len() == 2
+    assert text_near(lines, badge) == "Apply coupon"
+    assert text_near(lines, Rect { x: 700.0, y: 700.0, w: 30.0, h: 30.0 }) == ""
+}
+
+test "a folder becomes a zip file" {
+    provide { std.sys.Host, Native } {
+        let t = std.r#test.TempDir.with_prefix("cap-zip")?
+        defer std.r#test.TempDir.close(move t)?
+        let dir = t.join("packet")?
+        std.sys.Fs.make_dir_all(dir)?
+        std.sys.Fs.write(std.path.join(dir, "packet.md"), std.bytes.of_str("hello"))?
+        let out = t.join("packet.zip")?
+        archive(dir, out)?
+        archive(dir, out)?
+        let data = std.sys.Fs.read(out)?
+        assert data.len() > 50 && data[0] == 'P' && data[1] == 'K'
+        assert std.text.from_utf8_lossy(data).contains("packet/packet.md")
+        assert (try archive(t.join("missing")?, out)).is_err()
+    }
+}

@@ -10,6 +10,7 @@ namespace shell
     pub kind: MediaKind = .Image
     pub mode: str = ""
     pub app: str = ""
+    pub title: str = ""
     /// Milliseconds after 1970 (UTC).
     pub time_ms: i64 = 0
     pub w: u64 = 0
@@ -110,6 +111,7 @@ fn read_entry(c: std.json.Cursor) -> Entry fails { std.json.Bad } {
         kind: pick(c, "kind", d.kind)
         mode: pick(c, "mode", d.mode)
         app: pick(c, "app", d.app)
+        title: pick(c, "title", d.title)
         time_ms: pick(c, "time_ms", d.time_ms)
         w: pick(c, "w", d.w)
         h: pick(c, "h", d.h)

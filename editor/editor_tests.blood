@@ -516,3 +516,74 @@ test "hidden blur marks give a warning that stays until they show again" {
     g.click(warning.child("show"))
     assert !g.s.is_exposed() && g.scene.rect_of(warning) is .None
 }
+
+priv fn packet_id(name: str) -> ui.Id { panel_id("packet", name) }
+priv fn Rig.wake(mut g: Rig) {
+    let r = g.rect(top_id("eye").child("hit"))
+    g.input(.Move { x: 600.0, y: 700.0 })
+    g.input(.Move { x: r.x + 10.0, y: r.y + 10.0 })
+}
+
+test "the packet note has the focus, and Return makes the packet" {
+    let g = blank_rig()
+    g.s.title = "Checkout"
+    g.click(top_id("packet"))
+    assert g.s.packet.open
+    let tool = g.s.tool
+    g.input(.Commit { text: "bad total" })
+    assert g.s.packet.note.value == "bad total" && g.s.tool == tool
+    g.click(packet_id("title"))
+    g.click(packet_id("note"))
+    g.key(.Enter)
+    assert take_requests(mut g.s) == [Request.Packet { note: "bad total", title: false, anyway: false }]
+    packet_working(mut g.s)
+    g.wake()
+    assert g.scene.rect_of(packet_id("go")).is_none()
+    packet_ready(mut g.s, "/p/one", true, false)
+    g.wake()
+    for n in ["path", "zip", "find"] { g.click(packet_id(n)) }
+    let got = take_requests(mut g.s)
+    assert got.len() == 3 && got[0] is .PacketPath && got[1] is .PacketZip { .. } && got[2] is .PacketReveal
+    assert packet_path(g.s) == "/p/one"
+    g.click(packet_id("close"))
+    assert !g.s.packet.open
+}
+
+test "a held packet can be covered or made anyway" {
+    let g = blank_rig()
+    let spot = annotate.Rect { x: 40.0, y: 40.0, w: 80.0, h: 20.0 }
+    g.letter('p', cmd_shift())
+    packet_held(mut g.s, [spot], false, false)
+    g.wake()
+    g.click(packet_id("anyway"))
+    assert take_requests(mut g.s) == [Request.Packet { note: "", title: true, anyway: true }]
+    g.click(packet_id("cover"))
+    assert g.count() == 1 && g.s.doc.covers()[0].contains(spot.center())
+    assert take_requests(mut g.s) == [Request.Packet { note: "", title: true, anyway: false }]
+    packet_held(mut g.s, [], true, false)
+    g.wake()
+    assert g.scene.rect_of(packet_id("cover")).is_none()
+    let _ = g.rect(packet_id("anyway"))
+}
+
+test "a change of the picture or the note needs a new packet" {
+    let g = blank_rig()
+    g.click(top_id("packet"))
+    packet_ready(mut g.s, "/p/one", true, false)
+    apply_sensitive(mut g.s, [annotate.Rect { x: 10.0, y: 10.0, w: 80.0, h: 20.0 }])
+    g.wake()
+    let _ = g.rect(packet_id("go"))
+    packet_held(mut g.s, [], true, false)
+    g.wake()
+    g.click(packet_id("note"))
+    g.input(.Commit { text: "x" })
+    assert g.s.packet.stage is .Write
+}
+
+test "the share sheet opens at the share button" {
+    let g = blank_rig()
+    let r = g.rect(top_id("share"))
+    let (x, _) = share_point(g.s)
+    let off = x - (r.x + r.w / 2.0).to_f64() + (1180.0 - (g.s.canvas.w + (RAIL_W + PANEL_W).to_f64()))
+    assert std.f64.abs(off) < 4.0
+}

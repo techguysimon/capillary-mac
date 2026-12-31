@@ -209,7 +209,7 @@ test "history adds, sorts, finds and loads again" {
     provide { std.sys.MemFs } {
         let h = History.load("/app")?
         let a = h.add(shot("/p/one.png", "Safari", 1000))?
-        let b = h.add(Entry { kind: .Video, ocr: "Total ÉCLAIR price\n42 USD", tags: ["work"], ..shot("/p/two.mp4", "Notes", 3000) })?
+        let b = h.add(Entry { kind: .Video, title: "Cart", ocr: "Total ÉCLAIR price\n42 USD", tags: ["work"], ..shot("/p/two.mp4", "Notes", 3000) })?
         let c = h.add(Entry { kind: .Gif, link: "https://x.test/abc", ..shot("/p/three.gif", "Safari", 2000) })?
         assert [e.id.clone() for e in h.all()] == [b.clone(), c.clone(), a.clone()]
         assert h.search("safari").len() == 2
@@ -224,7 +224,7 @@ test "history adds, sorts, finds and loads again" {
         assert h.set_ocr(a, "hello")?
         assert !h.set_ocr("nope", "hello")?
         let again = History.load("/app")?
-        assert again.all() == h.all()
+        assert again.all() == h.all() && again.search("price")[0].title == "Cart"
         assert again.search("hello y.test").len() == 1
         // Ids are not used again.
         assert again.remove(b, false)? == Removed.EntryOnly

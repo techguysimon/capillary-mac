@@ -7,6 +7,8 @@ static NSPasteboard *board_named(const uint8_t *p, size_t n) {
     return n ? [NSPasteboard pasteboardWithName:bs_share_str(p, n)] : NSPasteboard.generalPasteboard;
 }
 
+static BOOL is_there(NSString *path) { return [NSFileManager.defaultManager fileExistsAtPath:path]; }
+
 static BOOL is_file(NSString *path) {
     BOOL dir = NO;
     return [NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&dir] && !dir;
@@ -118,7 +120,7 @@ static NSMutableSet *g_drags;
 
 + (BOOL)startFrom:(NSView *)view event:(NSEvent *)event path:(NSString *)path image:(NSImage *)image
              done:(void (^)(BOOL))done {
-    if (!is_file(path)) return NO;
+    if (!is_there(path)) return NO;
     BSShareFileDrag *d = [BSShareFileDrag new];
     d->_done = [done copy];
     NSDraggingItem *item = [[NSDraggingItem alloc] initWithPasteboardWriter:[NSURL fileURLWithPath:path]];
@@ -149,7 +151,7 @@ int bs_share_begin_drag(const uint8_t *p, size_t n, int64_t number) {
     @autoreleasepool {
         if (bs_share_ui_ready() < 0) return -1;
         NSString *path = bs_share_str(p, n);
-        if (!is_file(path)) return bs_share_fail(@"The file is not there");
+        if (!is_there(path)) return bs_share_fail(@"The file is not there");
         if (!(NSEvent.pressedMouseButtons & 1)) return bs_share_fail(@"The left mouse button is not down");
         if (number == 0) number = [NSWindow windowNumberAtPoint:NSEvent.mouseLocation belowWindowWithWindowNumber:0];
         NSWindow *win = [NSApp windowWithWindowNumber:number];
@@ -169,5 +171,19 @@ int bs_share_begin_drag(const uint8_t *p, size_t n, int64_t number) {
             bs_share_post(@"drag.done", [NSString stringWithFormat:@"%@\t%@", path, copied ? @"copied" : @"cancelled"]);
         }];
         return ok ? 0 : bs_share_fail(@"The drag did not start");
+    }
+}
+
+int bs_share_archive(const uint8_t *p, size_t n, const uint8_t *o, size_t on) {
+    @autoreleasepool {
+        NSURL *folder = [NSURL fileURLWithPath:bs_share_str(p, n)];
+        NSURL *out = [NSURL fileURLWithPath:bs_share_str(o, on)];
+        NSError *error = nil;
+        __block BOOL ok = NO;
+        [[NSFileCoordinator new] coordinateReadingItemAtURL:folder options:NSFileCoordinatorReadingForUploading error:&error byAccessor:^(NSURL *zip) {
+            [NSFileManager.defaultManager removeItemAtURL:out error:nil];
+            ok = [NSFileManager.defaultManager copyItemAtURL:zip toURL:out error:nil];
+        }];
+        return ok ? 0 : bs_share_fail(@"The zip file was not made");
     }
 }

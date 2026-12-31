@@ -21,6 +21,11 @@ pub enum Request {
     /// Find sensitive text in `source`, then call `apply_sensitive`.
     HideSensitive { source: str }
     Check
+    Packet { note: str, title: bool, anyway: bool }
+    PacketPath
+    PacketZip { x: f64, y: f64 }
+    PacketDrag
+    PacketReveal
     Close
 }
 
@@ -59,6 +64,8 @@ pub struct State {
     pub path: str
     pub name: str
     pub error: str
+    pub title: str = ""
+    priv packet: PacketPane = PacketPane {}
     priv preview: Option<raster.Preview>
     priv doc: annotate.Document
     priv tool: annotate.Tool = .Select
@@ -208,13 +215,13 @@ pub fn State.unsafe_spots(s: State) -> Vec<annotate.Rect> {
     [r for r in c.readable if r.intersect(view).is_some() && !fresh.any { q => q.contains(r.center()) }]
 }
 
-fn cover_spots(mut s: State) {
+fn cover_spots(mut s: State) -> bool {
     let rects: Vec<annotate.Rect> = []
     for r in s.unsafe_spots() {
         let pad = std.f64.max(r.h * 0.2, 3.0)
         rects.push(annotate.Rect { x: r.x - pad, y: r.y - pad, w: r.w + pad * 2.0, h: r.h + pad * 2.0 })
     }
-    if s.doc.add_covers(rects, true) > 0 { s.requests.push(.Check) }
+    s.doc.add_covers(rects, true) > 0
 }
 
 /// The exact picture to copy, save or share: annotations painted, then cropped.

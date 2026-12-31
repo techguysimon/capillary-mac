@@ -86,6 +86,7 @@ pub fn turn(mut r: ui.app.Runner<Win, Msg>, mut s: State, mut c: Core)
     while native.next_event() is .Some(e) { busy = true; handle_event(e, mut s, mut c) }
     for m in std.mem.replace(mut s.todo, []) { busy = true; do_work(m.clone(), mut s, mut c) }
     serve_editors(mut s, mut c)
+    serve_packets(mut s, mut c)
     sync_pictures(mut r, mut s)
     if s.dirty {
         s.dirty = false

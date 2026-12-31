@@ -11,6 +11,7 @@ pub extern service Native {
     fn copy_text(text: [u8], board: [u8]) -> i32 = "bs_share_copy_text";
     fn sheet(path: [u8], status_item: i32, x: f64, y: f64, w: f64, h: f64) -> i32 = "bs_share_sheet";
     fn begin_drag(path: [u8], window: i64) -> i32 = "bs_share_begin_drag";
+    fn archive(folder: [u8], out: [u8]) -> i32 = "bs_share_archive";
     // Quick-access panels.
     fn quick_show(path: [u8], corner: i32, width: f64, dismiss_s: f64) -> i32 = "bs_share_quick_show";
     fn quick_close(id: i32) -> i32 = "bs_share_quick_close";
